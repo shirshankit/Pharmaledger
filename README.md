@@ -1,0 +1,55 @@
+# Sri Mali Medical Hall (`PharmaLedger`)
+
+3NF Medical, Veterinary, Cosmetic, Generic & Surgical Pharmacy POS and GST Inventory Management System built with **FastAPI**, **MySQL 8.4**, and a single-file **HTML/JS** frontend.
+
+## Tech Stack
+
+- **Backend:** Python, FastAPI, PyMySQL (`autocommit=False`), Uvicorn (`backend/main.py`)
+- **Frontend:** Vanilla HTML/CSS/JS + Chart.js (`frontend/index.html`) served by FastAPI
+- **Database:** MySQL 8.4 (`pharmaledger`) with 7 normalized tables, 4 SQL views, 3 triggers, and 1 stored procedure (`database/pharmaledger_backup.sql`)
+
+## Database Schema & Objects
+
+- **Tables (7):** `store_profile`, `suppliers`, `customers`, `medicines` (1,008 seeded items across `Human`, `Veterinary`, `Cosmetic`, `Generic`, `Surgical`), `medicine_batches`, `invoices`, `invoice_items`
+- **Views (4):** `vw_fefo_available_stock`, `vw_near_expiry_batches`, `vw_low_stock_alerts`, `vw_gstr1_hsn_summary`
+- **Triggers (3):** `trg_validate_batch_before_sale`, `trg_deduct_stock_after_sale`, `trg_restore_stock_after_item_delete`
+- **Stored Procedure (1):** `sp_generate_gst_invoice`
+
+## Validation Rules
+
+- Every write endpoint commits explicitly on success and rolls back on failure (`autocommit=False`).
+- Allowed GST slabs: `0%`, `5%`, `18%`, `28%`.
+- Customer and supplier phone numbers: strictly 10 numeric digits (`^\d{10}$`).
+- Party and location text fields (`customer_name`, `patient_or_animal_name`, `doctor_name`, `supplier_name`, `city`): max 50 characters.
+- `B2C` customers clear `customer_gstin` to `None`; `B2B` customers require a 15-character GSTIN and sync its first 2 digits to `state_code`.
+
+## Features (7 Tabs)
+
+1. **POS Billing Counter** — FEFO batch search, quick customer modal, GST cart & invoice generation
+2. **Purchase / Stock Inward** — Batch inward entry & master medicine catalog registration
+3. **Customers & Suppliers (B2B/B2C)** — B2C/B2B customer & wholesale supplier management
+4. **Sales Analytics (Charts)** — KPIs, daily/monthly bar & line charts, category & payment mode pie charts
+5. **Past Invoices & Returns** — Invoice lookup, printable GST receipt, and line-item stock return
+6. **Expiry & Low-Stock Alerts** — Near-expiry/expired batches and reorder shortfall alerts
+7. **GSTR-1 HSN Report** — Monthly HSN-wise taxable value and CGST/SGST/IGST summary
+
+## Setup & Run
+
+1. **Restore database (if setting up fresh):**
+   ```bash
+   mysql -u pharma_app -p pharmaledger < database/pharmaledger_backup.sql
+   ```
+2. **Install Python dependencies:**
+   ```bash
+   cd backend
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+3. **Start the server:**
+   ```bash
+   cd backend
+   .venv/bin/uvicorn main:app --reload --host 127.0.0.1 --port 8000
+   ```
+4. **Verify health & open UI:**
+   - Health API: `http://127.0.0.1:8000/api/health`
+   - Web App: `http://127.0.0.1:8000/`

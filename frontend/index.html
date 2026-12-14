@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sri Mali Medical Hall — POS & GST Inventory</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #f3f6f9;
+            --card: #ffffff;
+            --primary: #0f766e;
+            --primary-dark: #115e59;
+            --accent: #0284c7;
+            --danger: #dc2626;
+            --warn: #d97706;
+            --ok: #15803d;
+            --border: #cbd5e1;
+            --text: #0f172a;
+            --muted: #475569;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        header {
+            background: var(--primary-dark);
+            color: #fff;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+
+        .store-meta {
+            font-size: 0.82rem;
+            opacity: 0.92;
+        }
+
+        nav {
+            background: #fff;
+            border-bottom: 1px solid var(--border);
+            padding: 8px 20px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        nav button {
+            border: 1px solid var(--border);
+            background: #f8fafc;
+            padding: 8px 13px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--text);
+            font-size: 0.86rem;
+        }
+
+        nav button.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+        }
+
+        main {
+            padding: 18px 20px;
+            max-width: 1440px;
+            margin: auto;
+        }
+
+        .pos-grid {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 18px;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        @media (max-width: 960px) {
+
+            .pos-grid,
+            .two-col {
+                grid-template-columns: 1fr;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        .card h2 {
+            margin: 0 0 12px;
+            font-size: 1.04rem;
+            color: var(--primary-dark);
+        }
+
+        .kpi-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px 16px;
+        }
+
+        .kpi-label {
+            font-size: 0.8rem;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .kpi-val {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin-top: 4px;
+        }
+
+        .kpi-sub {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .chart-header h2 {
+            margin: 0;
+        }
+
+        .chart-box {
+            position: relative;
+            height: 280px;
+            width: 100%;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .form-grid {
+            display: grid;
+            gap: 10px;
+        }
+
+        .form-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .form-row-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 3px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .toolbar input[type="search"] {
+            flex: 1;
+            min-width: 200px;
+            width: auto;
+        }
+
+        .toolbar select {
+            width: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        th,
+        td {
+            padding: 8px 6px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        th {
+            background: #f8fafc;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 600;
+        }
+
+        .b-ok {
+            background: #dcfce7;
+            color: var(--ok);
+        }
+
+        .b-warn {
+            background: #fef3c7;
+            color: var(--warn);
+        }
+
+        .b-danger {
+            background: #fee2e2;
+            color: var(--danger);
+        }
+
+        .b-cat {
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .b-b2b {
+            background: #ede9fe;
+            color: #5b21b6;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 0.8rem;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+        }
+
+        .btn-secondary {
+            background: var(--accent);
+        }
+
+        .btn-outline {
+            background: #f8fafc;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.78rem;
+        }
+
+        .btn-outline.active {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+        }
+
+        .totals-box {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 2px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .alert-banner {
+            padding: 10px 14px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            font-weight: 600;
+            display: none;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        .alert-success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .invoice-sheet {
+            background: #fff;
+            width: 100%;
+            max-width: 820px;
+            max-height: 92vh;
+            overflow-y: auto;
+            border-radius: 8px;
+            padding: 24px;
+            border: 1px solid #94a3b8;
+        }
+
+        .quick-modal-card {
+            background: #fff;
+            width: 100%;
+            max-width: 520px;
+            max-height: 92vh;
+            overflow-y: auto;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #94a3b8;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+        }
+
+        .inv-header {
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+
+        .inv-grid {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            font-size: 0.85rem;
+            margin-bottom: 12px;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+
+            #invoiceModal,
+            #invoiceModal * {
+                visibility: visible;
+            }
+
+            #invoiceModal {
+                position: absolute;
+                inset: 0;
+                background: #fff;
+                padding: 0;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div>
+            <h1 id="storeName">Sri Mali Medical Hall</h1>
+            <div class="store-meta" id="storeMeta">Connecting to local MySQL database...</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+            <span class="badge b-cat" id="catalogCountBadge">Catalog: Loading...</span>
+            <span class="badge b-ok" id="dbBadge">DB: Checking...</span>
+        </div>
+    </header>
+
+    <nav>
+        <button class="active" onclick="switchTab('pos', this)">POS Billing Counter</button>
+        <button onclick="switchTab('inward', this)">Purchase / Stock Inward</button>
+        <button onclick="switchTab('parties', this)">Customers &amp; Suppliers (B2B/B2C)</button>
+        <button onclick="switchTab('analytics', this)">Sales Analytics (Charts)</button>
+        <button onclick="switchTab('history', this)">Past Invoices &amp; Returns</button>
+        <button onclick="switchTab('alerts', this)">Expiry &amp; Low-Stock Alerts</button>
+        <button onclick="switchTab('gstr1', this)">GSTR-1 HSN Report</button>
+    </nav>
+
+    <main>
+        <div id="globalAlert" class="alert-banner"></div>
+
+        <!-- TAB 1: POS BILLING -->
+        <section id="tab-pos" class="pos-grid">
+            <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <h2 style="margin:0;">FEFO Batch Inventory (Earliest Expiry First)</h2>
+                    <small id="stockMatchNote" style="color:var(--muted);"></small>
+                </div>
+                <div class="toolbar">
+                    <input type="search" id="searchInput" placeholder="Search brand, generic, or batch..."
+                        oninput="loadStock()" />
+                    <select id="categoryFilter" onchange="loadStock()">
+                        <option value="All">All Categories</option>
+                        <option value="Human">Human</option>
+                        <option value="Veterinary">Veterinary</option>
+                        <option value="Cosmetic">Cosmetic</option>
+                        <option value="Generic">Generic</option>
+                        <option value="Surgical">Surgical</option>
+                    </select>
+                </div>
+                <div style="overflow-x:auto;max-height:520px;overflow-y:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Medicine &amp; Generic</th>
+                                <th>Category</th>
+                                <th>Batch / Expiry</th>
+                                <th>Stock</th>
+                                <th>Rate (GST)</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Current GST Bill</h2>
+                <div class="toolbar">
+                    <select id="customerSelect" style="flex:1;min-width:190px;"></select>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="openQuickCustomerModal()"
+                        title="Add a new customer right here without clearing your bill">
+                        + New Customer
+                    </button>
+                    <select id="paymentMode">
+                        <option value="Cash">Cash</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Card">Card</option>
+                        <option value="Credit">Credit</option>
+                    </select>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Item (Batch)</th>
+                                <th>Qty</th>
+                                <th>Disc%</th>
+                                <th>Est. Total</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="cartBody"></tbody>
+                    </table>
+                </div>
+                <div class="totals-box">
+                    <div>
+                        <div style="font-size:0.82rem;color:var(--muted);">Estimated Payable (incl. GST)</div>
+                        <div style="font-size:1.3rem;font-weight:700;" id="cartTotal">₹0.00</div>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button class="btn btn-danger" onclick="clearCart()">Clear</button>
+                        <button class="btn" onclick="generateInvoice()">Generate GST Bill</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: PURCHASE / STOCK INWARD -->
+        <section id="tab-inward" class="two-col hidden">
+            <div class="card">
+                <h2>1. Stock Inward (Add Purchased Batch)</h2>
+                <form onsubmit="saveBatchInward(event)" class="form-grid">
+                    <div>
+                        <label for="inwardMedicineSelect">Select Medicine *</label>
+                        <select id="inwardMedicineSelect" required></select>
+                    </div>
+                    <div>
+                        <label for="inwardSupplierSelect">Wholesale Supplier *</label>
+                        <select id="inwardSupplierSelect" required></select>
+                    </div>
+                    <div class="form-row-2">
+                        <div>
+                            <label for="inwardBatchNo">Batch Number *</label>
+                            <input type="text" id="inwardBatchNo" placeholder="e.g., DL-2612C" required />
+                        </div>
+                        <div>
+                            <label for="inwardQty">Purchased Quantity *</label>
+                            <input type="number" id="inwardQty" min="1" placeholder="e.g., 50" required />
+                        </div>
+                    </div>
+                    <div class="form-row-2">
+                        <div>
+                            <label for="inwardMfgDate">Manufacturing Date *</label>
+                            <input type="date" id="inwardMfgDate" required />
+                        </div>
+                        <div>
+                            <label for="inwardExpiryDate">Expiry Date *</label>
+                            <input type="date" id="inwardExpiryDate" required />
+                        </div>
+                    </div>
+                    <div class="form-row-3">
+                        <div>
+                            <label for="inwardPurchaseRate">Purchase Rate (₹) *</label>
+                            <input type="number" id="inwardPurchaseRate" step="0.01" min="0.01" placeholder="18.50"
+                                required />
+                        </div>
+                        <div>
+                            <label for="inwardMrp">MRP (₹) *</label>
+                            <input type="number" id="inwardMrp" step="0.01" min="0.01" placeholder="33.00" required />
+                        </div>
+                        <div>
+                            <label for="inwardSellingRate">Selling Rate (₹) *</label>
+                            <input type="number" id="inwardSellingRate" step="0.01" min="0.01" placeholder="30.00"
+                                required />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn">Add Batch to Inventory</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>2. Register New Medicine in Master Catalog</h2>
+                <form onsubmit="saveMedicine(event)" class="form-grid">
+                    <div>
+                        <label for="medBrand">Brand Name *</label>
+                        <input type="text" id="medBrand" placeholder="e.g., Pan-D Capsule" required />
+                    </div>
+                    <div>
+                        <label for="medGeneric">Generic Composition *</label>
+                        <input type="text" id="medGeneric" placeholder="e.g., Pantoprazole 40mg + Domperidone 30mg"
+                            required />
+                    </div>
+                    <div>
+                        <label for="medManufacturer">Manufacturer *</label>
+                        <input type="text" id="medManufacturer" placeholder="e.g., Alkem Laboratories" required />
+                    </div>
+                    <div class="form-row-2">
+                        <div>
+                            <label for="medCategory">Category *</label>
+                            <select id="medCategory">
+                                <option value="Human">Human</option>
+                                <option value="Veterinary">Veterinary</option>
+                                <option value="Cosmetic">Cosmetic</option>
+                                <option value="Generic">Generic</option>
+                                <option value="Surgical">Surgical</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="medSchedule">Schedule Type *</label>
+                            <select id="medSchedule">
+                                <option value="OTC">OTC (Over the Counter)</option>
+                                <option value="H">Schedule H</option>
+                                <option value="H1">Schedule H1</option>
+                                <option value="X">Schedule X</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row-3">
+                        <div>
+                            <label for="medHsn">HSN Code *</label>
+                            <input type="text" id="medHsn" value="30049099" required />
+                        </div>
+                        <div>
+                            <label for="medGst">GST Slab (%) *</label>
+                            <select id="medGst">
+                                <option value="0">0% (Exempt)</option>
+                                <option value="5" selected>5%</option>
+                                <option value="18">18%</option>
+                                <option value="28">28%</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="medReorder">Reorder Level *</label>
+                            <input type="number" id="medReorder" min="0" value="20" required />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-secondary">Save New Medicine</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- TAB 3: CUSTOMERS (B2B/B2C) & SUPPLIERS -->
+        <section id="tab-parties" class="hidden">
+            <div class="two-col" style="margin-bottom:18px;">
+                <div class="card">
+                    <h2>Add New Customer (B2C Retail / Vet or B2B GST)</h2>
+                    <form onsubmit="saveCustomer(event)" class="form-grid">
+                        <div class="form-row-2">
+                            <div>
+                                <label for="custType">Customer Type (B2C / B2B) *</label>
+                                <select id="custType" onchange="toggleCustomerType()">
+                                    <option value="B2C" selected>B2C — Retail Patient / Dairy Farm</option>
+                                    <option value="B2B">B2B — Clinic / Hospital / Pharmacy (GSTIN)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="custState">2-Digit State Code *</label>
+                                <input type="text" id="custState" value="09" placeholder="09 = UP, 27 = MH"
+                                    maxlength="2" required />
+                            </div>
+                        </div>
+                        <div class="form-row-2">
+                            <div>
+                                <label for="custName">Customer / Clinic / Farm Name (Max 50) *</label>
+                                <input type="text" id="custName" placeholder="e.g., Verma Medical Clinic" maxlength="50"
+                                    required />
+                            </div>
+                            <div>
+                                <label for="custPhone">Phone Number (10 Digits) *</label>
+                                <input type="tel" id="custPhone" placeholder="e.g., 9837099887" minlength="10"
+                                    maxlength="10" pattern="[0-9]{10}" inputmode="numeric"
+                                    oninput="enforcePhoneTen(this)" required />
+                            </div>
+                        </div>
+                        <div id="b2bGstinWrap" class="hidden">
+                            <label for="custGstin">15-Digit Customer GSTIN (Required for B2B) *</label>
+                            <input type="text" id="custGstin" placeholder="e.g., 09AABCV4512K1Z3" maxlength="15"
+                                oninput="syncStateFromGstin(this, 'custState')" />
+                        </div>
+                        <div class="form-row-2">
+                            <div>
+                                <label for="custPatient">Patient Name or Animal / Herd Tag (Max 50)</label>
+                                <input type="text" id="custPatient" placeholder="Optional (Max 50 chars)"
+                                    maxlength="50" />
+                            </div>
+                            <div>
+                                <label for="custDoctor">Prescribing Doctor / Vet Name (Max 50)</label>
+                                <input type="text" id="custDoctor" placeholder="Optional (Max 50 chars)"
+                                    maxlength="50" />
+                            </div>
+                        </div>
+                        <button type="submit" class="btn">Save Customer</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <h2>Add New Wholesale Supplier</h2>
+                    <form onsubmit="saveSupplier(event)" class="form-grid">
+                        <div>
+                            <label for="supName">Supplier / Clinic / Distributor Name (Max 50) *</label>
+                            <input type="text" id="supName" placeholder="e.g., Taj Pharma & Surgical Agencies"
+                                maxlength="50" required />
+                        </div>
+                        <div class="form-row-2">
+                            <div>
+                                <label for="supPhone">Phone Number (10 Digits) *</label>
+                                <input type="tel" id="supPhone" placeholder="e.g., 9412155667" minlength="10"
+                                    maxlength="10" pattern="[0-9]{10}" inputmode="numeric"
+                                    oninput="enforcePhoneTen(this)" required />
+                            </div>
+                            <div>
+                                <label for="supCity">City (Max 50) *</label>
+                                <input type="text" id="supCity" placeholder="e.g., Agra" maxlength="50" required />
+                            </div>
+                        </div>
+                        <div>
+                            <label for="supGstin">15-Digit Supplier GSTIN (Optional)</label>
+                            <input type="text" id="supGstin" placeholder="e.g., 09AABCT9182D1Z8" maxlength="15" />
+                        </div>
+                        <button type="submit" class="btn btn-secondary">Save Wholesale Supplier</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div class="card">
+                    <h2>Registered Customers (B2B &amp; B2C)</h2>
+                    <div style="overflow-x:auto;max-height:280px;overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Name</th>
+                                    <th>Phone</th>
+                                    <th>State</th>
+                                    <th>GSTIN</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card">
+                    <h2>Registered Wholesale Suppliers</h2>
+                    <div style="overflow-x:auto;max-height:280px;overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Supplier Name</th>
+                                    <th>City</th>
+                                    <th>Phone</th>
+                                    <th>GSTIN</th>
+                                </tr>
+                            </thead>
+                            <tbody id="suppliersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: SALES ANALYTICS (DAILY, MONTHLY & PIE CHARTS) -->
+        <section id="tab-analytics" class="hidden">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Today's Sales</div>
+                    <div class="kpi-val" id="kpiTodaySales">₹0.00</div>
+                    <div class="kpi-sub" id="kpiTodayBills">0 invoices today</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">This Month's Sales</div>
+                    <div class="kpi-val" id="kpiMonthSales">₹0.00</div>
+                    <div class="kpi-sub" id="kpiMonthBills">0 invoices this month</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Total Cumulative Revenue</div>
+                    <div class="kpi-val" id="kpiTotalRevenue">₹0.00</div>
+                    <div class="kpi-sub" id="kpiTotalBills">0 total invoices</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Average Invoice Value</div>
+                    <div class="kpi-val" id="kpiAvgBill">₹0.00</div>
+                    <div class="kpi-sub">Inclusive of GST</div>
+                </div>
+            </div>
+
+            <div class="two-col" style="margin-bottom:18px;">
+                <div class="card">
+                    <div class="chart-header">
+                        <h2>Daily Sales (Last 30 Days)</h2>
+                        <div>
+                            <button class="btn-outline active" id="dailyBarBtn" onclick="setDailyChartType('bar')">Bar
+                                Graph</button>
+                            <button class="btn-outline" id="dailyLineBtn" onclick="setDailyChartType('line')">Line
+                                Graph</button>
+                        </div>
+                    </div>
+                    <div class="chart-box"><canvas id="dailySalesCanvas"></canvas></div>
+                </div>
+
+                <div class="card">
+                    <div class="chart-header">
+                        <h2>Monthly Sales (Last 12 Months)</h2>
+                        <div>
+                            <button class="btn-outline active" id="monthlyBarBtn"
+                                onclick="setMonthlyChartType('bar')">Bar Graph</button>
+                            <button class="btn-outline" id="monthlyLineBtn" onclick="setMonthlyChartType('line')">Line
+                                Graph</button>
+                        </div>
+                    </div>
+                    <div class="chart-box"><canvas id="monthlySalesCanvas"></canvas></div>
+                </div>
+            </div>
+
+            <div class="two-col">
+                <div class="card">
+                    <h2>Sales Share by Category (Pie Chart)</h2>
+                    <div class="chart-box"><canvas id="categoryPieCanvas"></canvas></div>
+                </div>
+                <div class="card">
+                    <h2>Sales by Payment Mode (Pie Chart)</h2>
+                    <div class="chart-box"><canvas id="paymentPieCanvas"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: PAST INVOICES & RETURNS -->
+        <section id="tab-history" class="hidden">
+            <div class="card">
+                <h2>Past GST Invoices &amp; Line-Item Returns</h2>
+                <div class="toolbar">
+                    <input type="search" id="invoiceSearchInput"
+                        placeholder="Search by invoice number, customer name, or phone..." oninput="loadInvoices()" />
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Invoice No</th>
+                                <th>Date</th>
+                                <th>Customer (B2B/B2C)</th>
+                                <th>Payment</th>
+                                <th>Items</th>
+                                <th>Taxable</th>
+                                <th>GST</th>
+                                <th>Grand Total</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoicesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 6: ALERTS -->
+        <section id="tab-alerts" class="hidden">
+            <div class="card" style="margin-bottom:18px;">
+                <h2>Near-Expiry &amp; Expired Batches (vw_near_expiry_batches)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Batch</th>
+                            <th>Medicine</th>
+                            <th>Category</th>
+                            <th>Expiry Date</th>
+                            <th>Days Left</th>
+                            <th>Stock</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expiryAlertsBody"></tbody>
+                </table>
+            </div>
+            <div class="card">
+                <h2>Low-Stock Reorder Alerts (vw_low_stock_alerts)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Category</th>
+                            <th>Supplier</th>
+                            <th>Available Unexpired</th>
+                            <th>Reorder Level</th>
+                            <th>Shortfall</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lowStockBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 7: GSTR-1 -->
+        <section id="tab-gstr1" class="hidden">
+            <div class="card">
+                <h2>Monthly GSTR-1 HSN Summary (vw_gstr1_hsn_summary)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>HSN</th>
+                            <th>GST %</th>
+                            <th>Qty</th>
+                            <th>Taxable Value</th>
+                            <th>CGST</th>
+                            <th>SGST</th>
+                            <th>IGST</th>
+                            <th>Total Tax</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gstr1Body"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- QUICK ADD CUSTOMER MODAL (OPENED DIRECTLY FROM POS BILLING) -->
+    <div id="quickCustomerModal" class="modal-backdrop" onclick="if (event.target === this) closeQuickCustomerModal()">
+        <div class="quick-modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h2 style="margin:0;color:var(--primary-dark);font-size:1.08rem;">Quick Add Customer to Current Bill
+                </h2>
+                <button type="button" class="btn btn-sm btn-danger" onclick="closeQuickCustomerModal()">×</button>
+            </div>
+            <form id="quickCustomerForm" onsubmit="saveQuickCustomer(event)" class="form-grid">
+                <div class="form-row-2">
+                    <div>
+                        <label for="qCustType">Customer Type (B2C / B2B) *</label>
+                        <select id="qCustType" onchange="toggleQuickCustomerType()">
+                            <option value="B2C" selected>B2C — Retail / Dairy Farm</option>
+                            <option value="B2B">B2B — Clinic / Hospital (GSTIN)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="qCustState">2-Digit State Code *</label>
+                        <input type="text" id="qCustState" value="09" placeholder="09 = UP, 27 = MH" maxlength="2"
+                            required />
+                    </div>
+                </div>
+                <div class="form-row-2">
+                    <div>
+                        <label for="qCustName">Customer / Clinic / Farm Name (Max 50) *</label>
+                        <input type="text" id="qCustName" placeholder="e.g., Rohan Verma" maxlength="50" required />
+                    </div>
+                    <div>
+                        <label for="qCustPhone">Phone Number (10 Digits) *</label>
+                        <input type="tel" id="qCustPhone" placeholder="e.g., 9837011445" minlength="10" maxlength="10"
+                            pattern="[0-9]{10}" inputmode="numeric" oninput="enforcePhoneTen(this)" required />
+                    </div>
+                </div>
+                <div id="qB2bGstinWrap" class="hidden">
+                    <label for="qCustGstin">15-Digit Customer GSTIN (Required for B2B) *</label>
+                    <input type="text" id="qCustGstin" placeholder="e.g., 09AABCV4512K1Z3" maxlength="15"
+                        oninput="syncStateFromGstin(this, 'qCustState')" />
+                </div>
+                <div class="form-row-2">
+                    <div>
+                        <label for="qCustPatient">Patient Name or Animal / Herd Tag (Max 50)</label>
+                        <input type="text" id="qCustPatient" placeholder="Optional (Max 50 chars)" maxlength="50" />
+                    </div>
+                    <div>
+                        <label for="qCustDoctor">Prescribing Doctor / Vet Name (Max 50)</label>
+                        <input type="text" id="qCustDoctor" placeholder="Optional (Max 50 chars)" maxlength="50" />
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+                    <button type="button" class="btn btn-danger" onclick="closeQuickCustomerModal()">Cancel</button>
+                    <button type="submit" class="btn">Save &amp; Select Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- PRINTABLE GST INVOICE & RETURN MODAL -->
+    <div id="invoiceModal" class="modal-backdrop">
+        <div class="invoice-sheet" id="invoiceSheet"></div>
+    </div>
+
+    <script>
+        let stockList = [];
+        let cart = [];
+        let analyticsCache = null;
+        let dailyChartType = "bar";
+        let monthlyChartType = "bar";
+        let chartInstances = {};
+
+        function esc(val) {
+            return String(val ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function enforcePhoneTen(input) {
+            input.value = input.value.replace(/\D/g, "").slice(0, 10);
+        }
+
+        function extractApiError(data, fallback) {
+            if (!data) return fallback;
+            if (typeof data.detail === "string") return data.detail;
+            if (Array.isArray(data.detail) && data.detail.length) {
+                const first = data.detail[0];
+                const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : "";
+                return field ? `${field}: ${first.msg}` : first.msg;
+            }
+            return fallback;
+        }
+
+        function showBanner(msg, isError = false) {
+            const el = document.getElementById("globalAlert");
+            el.textContent = msg;
+            el.className = "alert-banner " + (isError ? "alert-error" : "alert-success");
+            el.style.display = "block";
+            setTimeout(() => { el.style.display = "none"; }, 6500);
+        }
+
+        function switchTab(name, btn) {
+            document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            ["pos", "inward", "parties", "analytics", "history", "alerts", "gstr1"].forEach(t => {
+                document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+            });
+            if (name === "inward") loadInwardLookups();
+            if (name === "parties") loadPartiesLists();
+            if (name === "analytics") loadAnalytics();
+            if (name === "history") loadInvoices();
+            if (name === "alerts") loadAlerts();
+            if (name === "gstr1") loadGstr1();
+        }
+
+        function syncStateFromGstin(gstinInput, stateInputId) {
+            const val = gstinInput.value.trim();
+            if (/^\d{2}/.test(val)) {
+                document.getElementById(stateInputId).value = val.slice(0, 2);
+            }
+        }
+
+        function toggleCustomerType() {
+            const isB2B = document.getElementById("custType").value === "B2B";
+            const wrap = document.getElementById("b2bGstinWrap");
+            const input = document.getElementById("custGstin");
+            wrap.classList.toggle("hidden", !isB2B);
+            input.required = isB2B;
+            if (!isB2B) input.value = "";
+        }
+
+        function toggleQuickCustomerType() {
+            const isB2B = document.getElementById("qCustType").value === "B2B";
+            const wrap = document.getElementById("qB2bGstinWrap");
+            const input = document.getElementById("qCustGstin");
+            wrap.classList.toggle("hidden", !isB2B);
+            input.required = isB2B;
+            if (!isB2B) input.value = "";
+        }
+
+        function openQuickCustomerModal() {
+            document.getElementById("quickCustomerForm").reset();
+            document.getElementById("qCustType").value = "B2C";
+            document.getElementById("qCustState").value = "09";
+            toggleQuickCustomerType();
+            document.getElementById("quickCustomerModal").style.display = "flex";
+            setTimeout(() => document.getElementById("qCustName").focus(), 40);
+        }
+
+        function closeQuickCustomerModal() {
+            document.getElementById("quickCustomerModal").style.display = "none";
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") closeQuickCustomerModal();
+        });
+
+        async function loadHealth() {
+            const res = await fetch("/api/health");
+            const data = await res.json();
+            if (data.store) {
+                document.getElementById("storeName").textContent = data.store.firm_name;
+                document.title = `${data.store.firm_name} — POS & GST Inventory`;
+                document.getElementById("storeMeta").textContent =
+                    `GSTIN: ${data.store.gstin} | DL No: ${data.store.drug_license_no} | State Code: ${data.store.state_code}`;
+                document.getElementById("dbBadge").textContent = "MySQL 8.4 Connected";
+                document.getElementById("catalogCountBadge").textContent = `Catalog: ${data.total_medicines} Medicines`;
+            }
+        }
+
+        async function loadCustomers(selectCustomerId = null) {
+            const res = await fetch("/api/customers");
+            const data = await res.json();
+            const sel = document.getElementById("customerSelect");
+            const prevValue = sel.value;
+            sel.innerHTML = (data.customers || []).map(c => {
+                const extra = c.patient_or_animal_name ? ` [${esc(c.patient_or_animal_name)}]` : "";
+                const tag = c.customer_gstin ? ` [B2B • State ${esc(c.state_code)}]` : ` [B2C • State ${esc(c.state_code)}]`;
+                return `<option value="${c.customer_id}">${esc(c.customer_name)}${extra}${tag}</option>`;
+            }).join("");
+
+            if (selectCustomerId) {
+                sel.value = String(selectCustomerId);
+            } else if (prevValue) {
+                sel.value = prevValue;
+            }
+        }
+
+        async function saveQuickCustomer(e) {
+            e.preventDefault();
+            const cType = document.getElementById("qCustType").value;
+            const gstinVal = document.getElementById("qCustGstin").value.trim().toUpperCase();
+            const payload = {
+                customer_type: cType,
+                customer_name: document.getElementById("qCustName").value.trim(),
+                phone: document.getElementById("qCustPhone").value.trim(),
+                patient_or_animal_name: document.getElementById("qCustPatient").value.trim() || null,
+                doctor_name: document.getElementById("qCustDoctor").value.trim() || null,
+                customer_gstin: cType === "B2B" ? gstinVal : null,
+                state_code: document.getElementById("qCustState").value.trim() || "09"
+            };
+
+            const res = await fetch("/api/customers", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Could not register customer."), true);
+                return;
+            }
+
+            closeQuickCustomerModal();
+            await loadCustomers(data.customer_id);
+            showBanner(`${data.message} Selected for current bill.`);
+        }
+
+        async function loadPartiesLists() {
+            const [custRes, supRes] = await Promise.all([
+                fetch("/api/customers"),
+                fetch("/api/suppliers")
+            ]);
+            const custData = await custRes.json();
+            const supData = await supRes.json();
+
+            document.getElementById("customersTableBody").innerHTML = (custData.customers || []).map(c => `
+        <tr>
+          <td><span class="badge ${c.customer_gstin ? 'b-b2b' : 'b-ok'}">${c.customer_gstin ? 'B2B' : 'B2C'}</span></td>
+          <td><strong>${esc(c.customer_name)}</strong></td>
+          <td>${esc(c.phone)}</td>
+          <td>${esc(c.state_code)}</td>
+          <td>${esc(c.customer_gstin || '—')}</td>
+        </tr>`).join("");
+
+            document.getElementById("suppliersTableBody").innerHTML = (supData.suppliers || []).map(s => `
+        <tr>
+          <td><strong>${esc(s.supplier_name)}</strong></td>
+          <td>${esc(s.city || '—')}</td>
+          <td>${esc(s.phone || '—')}</td>
+          <td>${esc(s.gstin || '—')}</td>
+        </tr>`).join("");
+        }
+
+        async function saveSupplier(e) {
+            e.preventDefault();
+            const gstVal = document.getElementById("supGstin").value.trim().toUpperCase();
+            const payload = {
+                supplier_name: document.getElementById("supName").value.trim(),
+                phone: document.getElementById("supPhone").value.trim(),
+                city: document.getElementById("supCity").value.trim(),
+                gstin: gstVal.length === 15 ? gstVal : null
+            };
+            const res = await fetch("/api/suppliers", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Could not add supplier."), true);
+                return;
+            }
+            e.target.reset();
+            await loadPartiesLists();
+            showBanner(data.message);
+        }
+
+        async function loadInwardLookups(selectMedId = null) {
+            const [medRes, supRes] = await Promise.all([
+                fetch("/api/medicines"),
+                fetch("/api/suppliers")
+            ]);
+            const medData = await medRes.json();
+            const supData = await supRes.json();
+
+            const medSel = document.getElementById("inwardMedicineSelect");
+            medSel.innerHTML = (medData.medicines || []).map(m =>
+                `<option value="${m.medicine_id}">${esc(m.brand_name)} (${esc(m.generic_name)}) — ${esc(m.category)} [GST ${Number(m.gst_rate)}%]</option>`
+            ).join("");
+            if (selectMedId) medSel.value = String(selectMedId);
+
+            const supSel = document.getElementById("inwardSupplierSelect");
+            supSel.innerHTML = (supData.suppliers || []).map(s =>
+                `<option value="${s.supplier_id}">${esc(s.supplier_name)} (${esc(s.city || "Local")})</option>`
+            ).join("");
+        }
+
+        async function saveMedicine(e) {
+            e.preventDefault();
+            const payload = {
+                brand_name: document.getElementById("medBrand").value.trim(),
+                generic_name: document.getElementById("medGeneric").value.trim(),
+                manufacturer: document.getElementById("medManufacturer").value.trim(),
+                category: document.getElementById("medCategory").value,
+                schedule_type: document.getElementById("medSchedule").value,
+                hsn_code: document.getElementById("medHsn").value.trim(),
+                gst_rate: Number(document.getElementById("medGst").value),
+                reorder_level: Number(document.getElementById("medReorder").value)
+            };
+
+            const res = await fetch("/api/medicines", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Failed to add medicine."), true);
+                return;
+            }
+
+            e.target.reset();
+            document.getElementById("medHsn").value = "30049099";
+            document.getElementById("medGst").value = "5";
+            document.getElementById("medReorder").value = "20";
+            await Promise.all([loadInwardLookups(data.medicine_id), loadHealth()]);
+            showBanner(data.message + " Selected in Stock Inward form.");
+        }
+
+        async function saveBatchInward(e) {
+            e.preventDefault();
+            const payload = {
+                medicine_id: Number(document.getElementById("inwardMedicineSelect").value),
+                supplier_id: Number(document.getElementById("inwardSupplierSelect").value),
+                batch_number: document.getElementById("inwardBatchNo").value.trim(),
+                mfg_date: document.getElementById("inwardMfgDate").value,
+                expiry_date: document.getElementById("inwardExpiryDate").value,
+                purchase_rate: Number(document.getElementById("inwardPurchaseRate").value),
+                mrp: Number(document.getElementById("inwardMrp").value),
+                selling_rate: Number(document.getElementById("inwardSellingRate").value),
+                stock_qty: Number(document.getElementById("inwardQty").value)
+            };
+
+            const res = await fetch("/api/batches/inward", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Failed to add stock batch."), true);
+                return;
+            }
+
+            e.target.reset();
+            await loadStock();
+            showBanner(data.message);
+        }
+
+        async function loadStock() {
+            const q = encodeURIComponent(document.getElementById("searchInput").value || "");
+            const cat = encodeURIComponent(document.getElementById("categoryFilter").value);
+            const res = await fetch(`/api/stock/fefo?q=${q}&category=${cat}&limit=150`);
+            const data = await res.json();
+            stockList = data.items || [];
+
+            document.getElementById("stockMatchNote").textContent =
+                `Showing ${stockList.length} of ${data.total_matching ?? stockList.length} active batches`;
+
+            const body = document.getElementById("stockBody");
+            body.innerHTML = stockList.map(item => {
+                const days = Number(item.days_to_expiry);
+                const badgeCls = days <= 30 ? "b-danger" : (days <= 90 ? "b-warn" : "b-ok");
+                return `
+          <tr>
+            <td><strong>${esc(item.brand_name)}</strong><br><small style="color:var(--muted)">${esc(item.generic_name)}</small></td>
+            <td><span class="badge b-cat">${esc(item.category)}</span></td>
+            <td>${esc(item.batch_number)}<br><span class="badge ${badgeCls}">${esc(item.expiry_date)} (${days}d)</span></td>
+            <td><strong>${item.stock_qty}</strong></td>
+            <td>₹${Number(item.selling_rate).toFixed(2)}<br><small>GST ${Number(item.gst_rate)}%</small></td>
+            <td><button class="btn btn-sm" onclick="addToCart(${item.batch_id})">+ Add</button></td>
+          </tr>`;
+            }).join("");
+        }
+
+        function addToCart(batchId) {
+            const item = stockList.find(x => x.batch_id === batchId);
+            if (!item) return;
+            const existing = cart.find(c => c.batch_id === batchId);
+            if (existing) {
+                if (existing.qty < item.stock_qty) existing.qty += 1;
+                else showBanner(`Only ${item.stock_qty} units available in batch ${item.batch_number}.`, true);
+            } else {
+                cart.push({
+                    batch_id: item.batch_id,
+                    brand_name: item.brand_name,
+                    batch_number: item.batch_number,
+                    selling_rate: Number(item.selling_rate),
+                    gst_rate: Number(item.gst_rate),
+                    max_stock: Number(item.stock_qty),
+                    qty: 1,
+                    discount_pct: 0
+                });
+            }
+            renderCart();
+        }
+
+        function updateCartItem(idx, field, val) {
+            const num = Number(val);
+            if (field === "qty") cart[idx].qty = Math.max(1, Math.min(cart[idx].max_stock, num || 1));
+            if (field === "discount_pct") cart[idx].discount_pct = Math.max(0, Math.min(100, num || 0));
+            renderCart();
+        }
+
+        function removeCartItem(idx) {
+            cart.splice(idx, 1);
+            renderCart();
+        }
+
+        function clearCart() {
+            cart = [];
+            renderCart();
+        }
+
+        function renderCart() {
+            let grand = 0;
+            const body = document.getElementById("cartBody");
+            body.innerHTML = cart.map((c, idx) => {
+                const taxable = c.selling_rate * c.qty * (1 - c.discount_pct / 100);
+                const lineTotal = taxable * (1 + c.gst_rate / 100);
+                grand += lineTotal;
+                return `
+          <tr>
+            <td><strong>${esc(c.brand_name)}</strong><br><small>${esc(c.batch_number)}</small></td>
+            <td><input type="number" min="1" max="${c.max_stock}" value="${c.qty}" style="width:58px"
+                onchange="updateCartItem(${idx}, 'qty', this.value)" /></td>
+            <td><input type="number" min="0" max="100" step="0.5" value="${c.discount_pct}" style="width:58px"
+                onchange="updateCartItem(${idx}, 'discount_pct', this.value)" /></td>
+            <td>₹${lineTotal.toFixed(2)}</td>
+            <td><button class="btn btn-sm btn-danger" onclick="removeCartItem(${idx})">×</button></td>
+          </tr>`;
+            }).join("");
+            document.getElementById("cartTotal").textContent = `₹${grand.toFixed(2)}`;
+        }
+
+        async function generateInvoice() {
+            if (!cart.length) {
+                showBanner("Add at least one medicine batch to the bill first.", true);
+                return;
+            }
+            const payload = {
+                customer_id: Number(document.getElementById("customerSelect").value),
+                payment_mode: document.getElementById("paymentMode").value,
+                items: cart.map(c => ({ batch_id: c.batch_id, qty: c.qty, discount_pct: c.discount_pct }))
+            };
+
+            const res = await fetch("/api/invoices/generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Failed to generate GST invoice."), true);
+                return;
+            }
+
+            clearCart();
+            await Promise.all([loadStock(), loadInvoices(), loadAnalytics()]);
+            showBanner(`Invoice ${data.invoice.invoice_number} saved to MySQL!`);
+            openInvoiceModal(data);
+        }
+
+        async function loadAnalytics() {
+            const res = await fetch("/api/analytics/sales");
+            analyticsCache = await res.json();
+
+            const k = analyticsCache.kpis || {};
+            const totalRev = Number(k.total_revenue || 0);
+            const totalInv = Number(k.total_invoices || 0);
+            document.getElementById("kpiTodaySales").textContent = `₹${Number(k.today_sales || 0).toFixed(2)}`;
+            document.getElementById("kpiTodayBills").textContent = `${k.today_bills || 0} invoices today`;
+            document.getElementById("kpiMonthSales").textContent = `₹${Number(k.month_sales || 0).toFixed(2)}`;
+            document.getElementById("kpiMonthBills").textContent = `${k.month_bills || 0} invoices this month`;
+            document.getElementById("kpiTotalRevenue").textContent = `₹${totalRev.toFixed(2)}`;
+            document.getElementById("kpiTotalBills").textContent = `${totalInv} total invoices`;
+            document.getElementById("kpiAvgBill").textContent = `₹${(totalInv ? totalRev / totalInv : 0).toFixed(2)}`;
+
+            if (!document.getElementById("tab-analytics").classList.contains("hidden")) {
+                requestAnimationFrame(() => renderAllCharts());
+            }
+        }
+
+        function setDailyChartType(type) {
+            dailyChartType = type;
+            document.getElementById("dailyBarBtn").classList.toggle("active", type === "bar");
+            document.getElementById("dailyLineBtn").classList.toggle("active", type === "line");
+            renderAllCharts();
+        }
+
+        function setMonthlyChartType(type) {
+            monthlyChartType = type;
+            document.getElementById("monthlyBarBtn").classList.toggle("active", type === "bar");
+            document.getElementById("monthlyLineBtn").classList.toggle("active", type === "line");
+            renderAllCharts();
+        }
+
+        function renderAllCharts() {
+            if (!analyticsCache) return;
+            const daily = analyticsCache.daily_sales || [];
+            const monthly = analyticsCache.monthly_sales || [];
+            const cats = analyticsCache.category_breakdown || [];
+            const pays = analyticsCache.payment_breakdown || [];
+
+            renderSeriesChart(
+                "dailySalesCanvas",
+                dailyChartType,
+                daily.map(d => d.sale_date),
+                daily.map(d => Number(d.revenue)),
+                "Daily Sales (₹)",
+                "#0f766e"
+            );
+
+            renderSeriesChart(
+                "monthlySalesCanvas",
+                monthlyChartType,
+                monthly.map(m => m.sale_month),
+                monthly.map(m => Number(m.revenue)),
+                "Monthly Sales (₹)",
+                "#0284c7"
+            );
+
+            renderPieChart(
+                "categoryPieCanvas",
+                cats.map(c => c.category),
+                cats.map(c => Number(c.total_sales)),
+                ["#0f766e", "#0284c7", "#d97706", "#7c3aed", "#15803d"]
+            );
+
+            renderPieChart(
+                "paymentPieCanvas",
+                pays.map(p => p.payment_mode),
+                pays.map(p => Number(p.total_sales)),
+                ["#0284c7", "#15803d", "#d97706", "#dc2626"]
+            );
+        }
+
+        function renderSeriesChart(canvasId, type, labels, values, label, color) {
+            const canvas = document.getElementById(canvasId);
+            if (window.Chart) {
+                if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+                chartInstances[canvasId] = new Chart(canvas, {
+                    type: type,
+                    data: {
+                        labels: labels.length ? labels : ["No Data"],
+                        datasets: [{
+                            label: label,
+                            data: values.length ? values : [0],
+                            backgroundColor: type === "bar" ? color + "cc" : color + "33",
+                            borderColor: color,
+                            borderWidth: 2,
+                            fill: type === "line",
+                            tension: 0.25
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: true } },
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+                return;
+            }
+            const ctx = canvas.getContext("2d");
+            const w = canvas.width = canvas.parentElement.clientWidth || 420;
+            const h = canvas.height = 260;
+            ctx.clearRect(0, 0, w, h);
+            if (!values.length) { ctx.fillText("No sales recorded yet", 20, 40); return; }
+            const maxVal = Math.max(...values, 1);
+            const pad = 40;
+            const step = (w - pad * 2) / values.length;
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            values.forEach((v, i) => {
+                const barH = ((h - pad * 2) * v) / maxVal;
+                const x = pad + i * step + step * 0.15;
+                const y = h - pad - barH;
+                if (type === "bar") ctx.fillRect(x, y, step * 0.7, barH);
+                else {
+                    const cx = pad + i * step + step * 0.5;
+                    if (i === 0) { ctx.beginPath(); ctx.moveTo(cx, y); }
+                    else ctx.lineTo(cx, y);
+                    ctx.arc(cx, y, 3, 0, Math.PI * 2);
+                }
+                ctx.fillStyle = "#334155";
+                ctx.font = "11px sans-serif";
+                ctx.fillText(labels[i].slice(-5), x, h - 18);
+                ctx.fillStyle = color;
+            });
+            if (type === "line") ctx.stroke();
+        }
+
+        function renderPieChart(canvasId, labels, values, colors) {
+            const canvas = document.getElementById(canvasId);
+            if (window.Chart) {
+                if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+                chartInstances[canvasId] = new Chart(canvas, {
+                    type: "pie",
+                    data: {
+                        labels: labels.length ? labels : ["No Data"],
+                        datasets: [{
+                            data: values.length ? values : [1],
+                            backgroundColor: colors,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: "right" } }
+                    }
+                });
+                return;
+            }
+            const ctx = canvas.getContext("2d");
+            const w = canvas.width = canvas.parentElement.clientWidth || 420;
+            const h = canvas.height = 260;
+            ctx.clearRect(0, 0, w, h);
+            const total = values.reduce((a, b) => a + b, 0) || 1;
+            let start = 0;
+            values.forEach((v, i) => {
+                const slice = (v / total) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(130, 130);
+                ctx.arc(130, 130, 95, start, start + slice);
+                ctx.closePath();
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                ctx.fillRect(255, 30 + i * 24, 14, 14);
+                ctx.fillStyle = "#0f172a";
+                ctx.font = "12px sans-serif";
+                ctx.fillText(`${labels[i]}: ₹${v.toFixed(0)}`, 276, 42 + i * 24);
+                start += slice;
+            });
+        }
+
+        async function loadInvoices() {
+            const q = encodeURIComponent(document.getElementById("invoiceSearchInput").value || "");
+            const res = await fetch(`/api/invoices?q=${q}`);
+            const data = await res.json();
+            const body = document.getElementById("invoicesBody");
+
+            body.innerHTML = (data.invoices || []).map(inv => {
+                const gstTotal = Number(inv.cgst_amount) + Number(inv.sgst_amount) + Number(inv.igst_amount);
+                const typeBadge = inv.customer_gstin
+                    ? `<span class="badge b-b2b">B2B</span>`
+                    : `<span class="badge b-ok">B2C</span>`;
+                return `
+          <tr>
+            <td><strong>${esc(inv.invoice_number)}</strong></td>
+            <td>${esc(inv.invoice_date)}</td>
+            <td>${typeBadge} ${esc(inv.customer_name)}<br><small style="color:var(--muted)">${esc(inv.customer_phone)} (State ${esc(inv.customer_state)})</small></td>
+            <td><span class="badge b-cat">${esc(inv.payment_mode)}</span></td>
+            <td>${inv.item_count}</td>
+            <td>₹${Number(inv.subtotal_amount).toFixed(2)}</td>
+            <td>₹${gstTotal.toFixed(2)}</td>
+            <td><strong>₹${Number(inv.grand_total).toFixed(2)}</strong></td>
+            <td><button class="btn btn-sm btn-secondary" onclick="viewInvoice(${inv.invoice_id})">View / Return</button></td>
+          </tr>`;
+            }).join("");
+        }
+
+        async function viewInvoice(invoiceId) {
+            const res = await fetch(`/api/invoices/${invoiceId}`);
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Could not load invoice details."), true);
+                return;
+            }
+            openInvoiceModal(data);
+        }
+
+        async function returnLineItem(invoiceId, itemId, label) {
+            if (!confirm(`Return "${label}" and restore its quantity back to batch stock?`)) return;
+
+            const res = await fetch(`/api/invoices/${invoiceId}/items/${itemId}`, {
+                method: "DELETE"
+            });
+            const result = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(result, "Could not return item."), true);
+                return;
+            }
+
+            showBanner(result.message);
+            await Promise.all([loadStock(), loadInvoices(), loadAnalytics()]);
+
+            if (result.invoice_deleted) {
+                document.getElementById("invoiceModal").style.display = "none";
+            } else if (result.data) {
+                openInvoiceModal(result.data);
+            }
+        }
+
+        function openInvoiceModal(data) {
+            const { store, invoice, items } = data;
+            const rowsHtml = items.map((it, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${esc(it.brand_name)} <small>(${esc(it.category)})</small></td>
+          <td>${esc(it.hsn_code)}</td>
+          <td>${esc(it.batch_number)}</td>
+          <td>${esc(it.expiry_date)}</td>
+          <td>${it.qty}</td>
+          <td>₹${Number(it.unit_rate).toFixed(2)}</td>
+          <td>${Number(it.gst_rate)}%</td>
+          <td>₹${Number(it.line_total).toFixed(2)}</td>
+          <td class="no-print">
+            <button class="btn btn-sm btn-danger"
+              onclick="returnLineItem(${invoice.invoice_id}, ${it.item_id}, '${esc(it.brand_name)} (${esc(it.batch_number)})')">
+              Return
+            </button>
+          </td>
+        </tr>`).join("");
+
+            document.getElementById("invoiceSheet").innerHTML = `
+        <div class="inv-header">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h2 style="margin:0;">${esc(store.firm_name)}</h2>
+            <strong>TAX INVOICE (${invoice.customer_gstin ? "B2B" : "B2C"})</strong>
+          </div>
+          <div style="font-size:0.84rem;color:#334155;">
+            ${esc(store.address)} | Phone: ${esc(store.phone)}<br>
+            <strong>GSTIN:</strong> ${esc(store.gstin)} | <strong>Drug License:</strong> ${esc(store.drug_license_no)}
+          </div>
+        </div>
+        <div class="inv-grid">
+          <div>
+            <strong>Billed To:</strong> ${esc(invoice.customer_name)} (${esc(invoice.customer_phone)})<br>
+            ${invoice.patient_or_animal_name ? `<strong>Patient/Animal:</strong> ${esc(invoice.patient_or_animal_name)}<br>` : ""}
+            ${invoice.doctor_name ? `<strong>Doctor/Vet:</strong> ${esc(invoice.doctor_name)}<br>` : ""}
+            ${invoice.customer_gstin ? `<strong>Customer GSTIN:</strong> ${esc(invoice.customer_gstin)}` : ""}
+          </div>
+          <div style="text-align:right;">
+            <strong>Invoice No:</strong> ${esc(invoice.invoice_number)}<br>
+            <strong>Date:</strong> ${esc(invoice.invoice_date)}<br>
+            <strong>Payment:</strong> ${esc(invoice.payment_mode)} | <strong>Supply State:</strong> ${esc(invoice.customer_state)}
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Item</th><th>HSN</th><th>Batch</th><th>Exp</th><th>Qty</th><th>Rate</th><th>GST</th><th>Total</th>
+              <th class="no-print">Return</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div style="margin-top:14px;text-align:right;font-size:0.9rem;">
+          Taxable Subtotal: <strong>₹${Number(invoice.subtotal_amount).toFixed(2)}</strong><br>
+          CGST: ₹${Number(invoice.cgst_amount).toFixed(2)} | SGST: ₹${Number(invoice.sgst_amount).toFixed(2)} | IGST: ₹${Number(invoice.igst_amount).toFixed(2)}<br>
+          <div style="font-size:1.15rem;margin-top:6px;">Grand Total: <strong>₹${Number(invoice.grand_total).toFixed(2)}</strong></div>
+        </div>
+        <div class="no-print" style="margin-top:16px;display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-secondary" onclick="window.print()">Print GST Receipt</button>
+          <button class="btn" onclick="document.getElementById('invoiceModal').style.display='none'">Close</button>
+        </div>`;
+            document.getElementById("invoiceModal").style.display = "flex";
+        }
+
+        async function loadAlerts() {
+            const [expRes, lowRes] = await Promise.all([
+                fetch("/api/alerts/expiry"),
+                fetch("/api/alerts/low-stock")
+            ]);
+            const expData = await expRes.json();
+            const lowData = await lowRes.json();
+
+            document.getElementById("expiryAlertsBody").innerHTML = (expData.alerts || []).map(a => `
+        <tr>
+          <td>${esc(a.batch_number)}</td>
+          <td>${esc(a.brand_name)}</td>
+          <td>${esc(a.category)}</td>
+          <td>${esc(a.expiry_date)}</td>
+          <td>${a.days_remaining}</td>
+          <td>${a.stock_qty}</td>
+          <td><span class="badge ${a.expiry_status === 'EXPIRED' ? 'b-danger' : 'b-warn'}">${esc(a.expiry_status)}</span></td>
+        </tr>`).join("");
+
+            document.getElementById("lowStockBody").innerHTML = (lowData.alerts || []).map(l => `
+        <tr>
+          <td>${esc(l.brand_name)}</td>
+          <td>${esc(l.category)}</td>
+          <td>${esc(l.supplier_name || "-")}</td>
+          <td>${l.available_stock}</td>
+          <td>${l.reorder_level}</td>
+          <td><span class="badge b-danger">${l.shortfall_qty}</span></td>
+        </tr>`).join("");
+        }
+
+        async function loadGstr1() {
+            const res = await fetch("/api/reports/gstr1");
+            const data = await res.json();
+            document.getElementById("gstr1Body").innerHTML = (data.summary || []).map(r => `
+        <tr>
+          <td>${esc(r.tax_period)}</td>
+          <td>${esc(r.hsn_code)}</td>
+          <td>${Number(r.gst_rate)}%</td>
+          <td>${r.total_qty_sold}</td>
+          <td>₹${Number(r.total_taxable_value).toFixed(2)}</td>
+          <td>₹${Number(r.total_cgst).toFixed(2)}</td>
+          <td>₹${Number(r.total_sgst).toFixed(2)}</td>
+          <td>₹${Number(r.total_igst).toFixed(2)}</td>
+          <td><strong>₹${Number(r.total_tax_collected).toFixed(2)}</strong></td>
+        </tr>`).join("");
+        }
+
+        async function saveCustomer(e) {
+            e.preventDefault();
+            const cType = document.getElementById("custType").value;
+            const gstinVal = document.getElementById("custGstin").value.trim().toUpperCase();
+            const payload = {
+                customer_type: cType,
+                customer_name: document.getElementById("custName").value.trim(),
+                phone: document.getElementById("custPhone").value.trim(),
+                patient_or_animal_name: document.getElementById("custPatient").value.trim() || null,
+                doctor_name: document.getElementById("custDoctor").value.trim() || null,
+                customer_gstin: cType === "B2B" ? gstinVal : null,
+                state_code: document.getElementById("custState").value.trim() || "09"
+            };
+            const res = await fetch("/api/customers", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Could not register customer."), true);
+                return;
+            }
+            e.target.reset();
+            document.getElementById("custState").value = "09";
+            toggleCustomerType();
+            await Promise.all([loadCustomers(data.customer_id), loadPartiesLists()]);
+            showBanner(data.message);
+        }
+
+        (async function init() {
+            await loadHealth();
+            await loadCustomers();
+            await loadStock();
+        })();
+    </script>
+</body>
+
+</html>
