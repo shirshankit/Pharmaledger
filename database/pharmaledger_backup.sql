@@ -299,7 +299,7 @@ CREATE TABLE `store_profile` (
 
 LOCK TABLES `store_profile` WRITE;
 /*!40000 ALTER TABLE `store_profile` DISABLE KEYS */;
-INSERT INTO `store_profile` VALUES (1,'Sri Mali Medical Hall','09AABCS4821M1Z7','UP-AGR-20B-2026-00419','+91-9837011223','Shop 12, Main Market Road, Agra, Uttar Pradesh','09');
+INSERT INTO `store_profile` VALUES (1,'Shri Mali Medical Hall','09AABCS4821M1Z7','UP-AGR-20B-2026-00419','+91-9837011223','Shop 12, Main Market Road, Agra, Uttar Pradesh','09');
 /*!40000 ALTER TABLE `store_profile` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -695,4 +695,4 @@ DELIMITER ;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-14 20:10:17
+-- Dump completed on 2026-12-14 20:12:44

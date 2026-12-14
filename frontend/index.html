@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sri Mali Medical Hall — POS & GST Inventory</title>
+    <title>Shri Mali Medical Hall — POS & GST Inventory</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
@@ -450,7 +450,7 @@
 <body>
     <header>
         <div>
-            <h1 id="storeName">Sri Mali Medical Hall</h1>
+            <h1 id="storeName">Shri Mali Medical Hall</h1>
             <div class="store-meta" id="storeMeta">Connecting to local MySQL database...</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
@@ -509,12 +509,15 @@
                 </div>
                 <div class="pagination-bar">
                     <div style="display:flex;gap:6px;align-items:center;">
-                        <button type="button" class="btn-outline" id="stockPrevBtn" onclick="changeStockPage(-1)">← Prev Batch Page</button>
-                        <button type="button" class="btn-outline" id="stockNextBtn" onclick="changeStockPage(1)">Next Batch Page →</button>
+                        <button type="button" class="btn-outline" id="stockPrevBtn" onclick="changeStockPage(-1)">← Prev
+                            Batch Page</button>
+                        <button type="button" class="btn-outline" id="stockNextBtn" onclick="changeStockPage(1)">Next
+                            Batch Page →</button>
                     </div>
                     <div style="display:flex;gap:8px;align-items:center;font-size:0.82rem;color:var(--muted);">
                         <span id="stockPageInfo">Page 1 of 1</span>
-                        <select id="stockPageJump" style="width:auto;padding:4px 8px;font-size:0.8rem;" onchange="jumpToStockPage(this.value)"></select>
+                        <select id="stockPageJump" style="width:auto;padding:4px 8px;font-size:0.8rem;"
+                            onchange="jumpToStockPage(this.value)"></select>
                     </div>
                 </div>
             </div>
@@ -587,7 +590,8 @@
             </div>
 
             <div class="card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                <div
+                    style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
                     <h2 style="margin:0;">Complete Stock Register — Quantity, Expiry &amp; Price</h2>
                     <small id="invMatchNote" style="color:var(--muted);"></small>
                 </div>
@@ -630,12 +634,15 @@
                 </div>
                 <div class="pagination-bar">
                     <div style="display:flex;gap:6px;align-items:center;">
-                        <button type="button" class="btn-outline" id="invPrevBtn" onclick="changeInventoryPage(-1)">← Prev Batch Page</button>
-                        <button type="button" class="btn-outline" id="invNextBtn" onclick="changeInventoryPage(1)">Next Batch Page →</button>
+                        <button type="button" class="btn-outline" id="invPrevBtn" onclick="changeInventoryPage(-1)">←
+                            Prev Batch Page</button>
+                        <button type="button" class="btn-outline" id="invNextBtn" onclick="changeInventoryPage(1)">Next
+                            Batch Page →</button>
                     </div>
                     <div style="display:flex;gap:8px;align-items:center;font-size:0.82rem;color:var(--muted);">
                         <span id="invPageInfo">Page 1 of 1</span>
-                        <select id="invPageJump" style="width:auto;padding:4px 8px;font-size:0.8rem;" onchange="jumpToInventoryPage(this.value)"></select>
+                        <select id="invPageJump" style="width:auto;padding:4px 8px;font-size:0.8rem;"
+                            onchange="jumpToInventoryPage(this.value)"></select>
                     </div>
                 </div>
             </div>

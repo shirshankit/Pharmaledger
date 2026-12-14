@@ -1,4 +1,4 @@
-# Sri Mali Medical Hall (`PharmaLedger`)
+# Shri Mali Medical Hall (`PharmaLedger`)
 
 3NF Medical, Veterinary, Cosmetic, Generic & Surgical Pharmacy POS and GST Inventory Management System built with **FastAPI**, **MySQL 8.4**, and a single-file **HTML/JS** frontend.
 

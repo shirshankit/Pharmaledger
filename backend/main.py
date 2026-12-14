@@ -22,7 +22,7 @@ DB_CONFIG = {
     "autocommit": False,
 }
 
-DEFAULT_STORE_NAME = "Sri Mali Medical Hall"
+DEFAULT_STORE_NAME = "Shri Mali Medical Hall"
 
 
 @contextmanager
@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Sri Mali Medical Hall — POS & GST Inventory API",
+    title="Shri Mali Medical Hall — POS & GST Inventory API",
     version="1.5.0",
     description="3NF Medical, Veterinary, Cosmetic, Generic & Surgical Pharmacy DBMS Backend",
     lifespan=lifespan,
