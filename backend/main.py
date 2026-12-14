@@ -355,6 +355,7 @@ def get_fefo_stock(
     q: Optional[str] = Query(default=None, description="Search by brand, generic, or batch"),
     category: Optional[str] = Query(default=None, description="Filter by category"),
     limit: int = Query(default=150, ge=10, le=1500),
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
 ):
     where_sql = " WHERE 1=1"
     params = []
@@ -373,9 +374,18 @@ def get_fefo_stock(
             cur.execute(f"SELECT COUNT(*) AS total FROM vw_fefo_available_stock{where_sql};", params)
             total_matching = int(cur.fetchone()["total"])
 
-            cur.execute(f"SELECT * FROM vw_fefo_available_stock{where_sql} LIMIT %s;", params + [limit])
+            cur.execute(
+                f"SELECT * FROM vw_fefo_available_stock{where_sql} LIMIT %s OFFSET %s;",
+                params + [limit, offset],
+            )
             rows = cur.fetchall()
-    return {"count": len(rows), "total_matching": total_matching, "items": rows}
+    return {
+        "count": len(rows),
+        "total_matching": total_matching,
+        "offset": offset,
+        "limit": limit,
+        "items": rows,
+    }
 
 
 @app.get("/api/alerts/expiry")

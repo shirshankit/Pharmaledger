@@ -324,6 +324,22 @@
             border-color: var(--accent);
         }
 
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .pagination-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+        }
+
         .totals-box {
             margin-top: 12px;
             padding-top: 10px;
@@ -465,8 +481,8 @@
                 </div>
                 <div class="toolbar">
                     <input type="search" id="searchInput" placeholder="Search brand, generic, or batch..."
-                        oninput="loadStock()" />
-                    <select id="categoryFilter" onchange="loadStock()">
+                        oninput="resetStockPageAndLoad()" />
+                    <select id="categoryFilter" onchange="resetStockPageAndLoad()">
                         <option value="All">All Categories</option>
                         <option value="Human">Human</option>
                         <option value="Veterinary">Veterinary</option>
@@ -475,7 +491,7 @@
                         <option value="Surgical">Surgical</option>
                     </select>
                 </div>
-                <div style="overflow-x:auto;max-height:520px;overflow-y:auto;">
+                <div id="stockScrollBox" style="overflow-x:auto;max-height:520px;overflow-y:auto;">
                     <table>
                         <thead>
                             <tr>
@@ -489,6 +505,16 @@
                         </thead>
                         <tbody id="stockBody"></tbody>
                     </table>
+                </div>
+                <div class="pagination-bar">
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <button type="button" class="btn-outline" id="stockPrevBtn" onclick="changeStockPage(-1)">← Prev Batch Page</button>
+                        <button type="button" class="btn-outline" id="stockNextBtn" onclick="changeStockPage(1)">Next Batch Page →</button>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;font-size:0.82rem;color:var(--muted);">
+                        <span id="stockPageInfo">Page 1 of 1</span>
+                        <select id="stockPageJump" style="width:auto;padding:4px 8px;font-size:0.8rem;" onchange="jumpToStockPage(this.value)"></select>
+                    </div>
                 </div>
             </div>
 
@@ -988,6 +1014,9 @@
 
     <script>
         let stockList = [];
+        let stockPage = 1;
+        const STOCK_PAGE_SIZE = 150;
+        let stockTotalPages = 1;
         let cart = [];
         let analyticsCache = null;
         let dailyChartType = "bar";
@@ -1274,15 +1303,54 @@
             showBanner(data.message);
         }
 
+        function resetStockPageAndLoad() {
+            stockPage = 1;
+            loadStock();
+        }
+
+        function changeStockPage(delta) {
+            const next = Math.max(1, Math.min(stockTotalPages, stockPage + delta));
+            if (next === stockPage) return;
+            stockPage = next;
+            loadStock();
+        }
+
+        function jumpToStockPage(pageVal) {
+            const next = Number(pageVal) || 1;
+            if (next === stockPage) return;
+            stockPage = Math.max(1, Math.min(stockTotalPages, next));
+            loadStock();
+        }
+
         async function loadStock() {
             const q = encodeURIComponent(document.getElementById("searchInput").value || "");
             const cat = encodeURIComponent(document.getElementById("categoryFilter").value);
-            const res = await fetch(`/api/stock/fefo?q=${q}&category=${cat}&limit=150`);
+            const offset = (stockPage - 1) * STOCK_PAGE_SIZE;
+            const res = await fetch(`/api/stock/fefo?q=${q}&category=${cat}&limit=${STOCK_PAGE_SIZE}&offset=${offset}`);
             const data = await res.json();
             stockList = data.items || [];
+            const total = Number(data.total_matching ?? stockList.length);
+            stockTotalPages = Math.max(1, Math.ceil(total / STOCK_PAGE_SIZE));
+            if (stockPage > stockTotalPages) {
+                stockPage = stockTotalPages;
+                return loadStock();
+            }
 
+            const startIdx = total === 0 ? 0 : offset + 1;
+            const endIdx = offset + stockList.length;
             document.getElementById("stockMatchNote").textContent =
-                `Showing ${stockList.length} of ${data.total_matching ?? stockList.length} active batches`;
+                `Showing ${startIdx}–${endIdx} of ${total} active batches`;
+
+            document.getElementById("stockPageInfo").textContent = `Page ${stockPage} of ${stockTotalPages}`;
+            document.getElementById("stockPrevBtn").disabled = stockPage <= 1;
+            document.getElementById("stockNextBtn").disabled = stockPage >= stockTotalPages;
+            const jumpSel = document.getElementById("stockPageJump");
+            jumpSel.innerHTML = Array.from({ length: stockTotalPages }, (_, i) => {
+                const p = i + 1;
+                const pStart = i * STOCK_PAGE_SIZE + 1;
+                const pEnd = Math.min(total, p * STOCK_PAGE_SIZE);
+                return `<option value="${p}" ${p === stockPage ? "selected" : ""}>Batches ${pStart}–${pEnd}</option>`;
+            }).join("");
 
             const body = document.getElementById("stockBody");
             body.innerHTML = stockList.map(item => {
@@ -1298,6 +1366,8 @@
             <td><button class="btn btn-sm" onclick="addToCart(${item.batch_id})">+ Add</button></td>
           </tr>`;
             }).join("");
+            const scrollBox = document.getElementById("stockScrollBox");
+            if (scrollBox) scrollBox.scrollTop = 0;
         }
 
         function addToCart(batchId) {
