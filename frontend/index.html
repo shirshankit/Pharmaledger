@@ -457,6 +457,7 @@
             <span class="badge b-cat" id="catalogCountBadge">Catalog: Loading...</span>
             <span class="badge b-ok" id="dbBadge">DB: Checking...</span>
             <span class="badge b-b2b hidden" id="authUserBadge"></span>
+            <button type="button" class="btn btn-sm btn-secondary hidden" id="manageUsersBtn" onclick="openUsersModal()">Manage Users</button>
             <button type="button" class="btn btn-sm btn-danger hidden" id="logoutBtn" onclick="logout()">Logout</button>
         </div>
     </header>
@@ -1100,6 +1101,53 @@
         <div class="invoice-sheet" id="invoiceSheet"></div>
     </div>
 
+    <!-- MANAGE USERS MODAL (ADD / DELETE USERS) -->
+    <div id="usersModal" class="modal-backdrop" onclick="if (event.target === this) closeUsersModal()">
+        <div class="quick-modal-card" style="max-width:620px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h2 style="margin:0;color:var(--primary-dark);font-size:1.08rem;">Manage App Users</h2>
+                <button type="button" class="btn btn-sm btn-danger" onclick="closeUsersModal()">×</button>
+            </div>
+            <div id="usersModalAlert" class="alert-banner" style="margin-bottom:10px;"></div>
+            <form id="createUserForm" onsubmit="createAppUser(event)" class="form-grid" style="margin-bottom:16px;">
+                <div class="form-row-3">
+                    <div>
+                        <label for="newUsername">Username *</label>
+                        <input type="text" id="newUsername" minlength="3" maxlength="50"
+                            pattern="[A-Za-z0-9_.-]+" placeholder="e.g., staff1" required />
+                    </div>
+                    <div>
+                        <label for="newUserPassword">Password (Min 6) *</label>
+                        <input type="password" id="newUserPassword" minlength="6" maxlength="200"
+                            placeholder="Min 6 characters" required />
+                    </div>
+                    <div>
+                        <label for="newUserRole">Role *</label>
+                        <select id="newUserRole">
+                            <option value="staff" selected>Staff (POS &amp; Stock)</option>
+                            <option value="admin">Admin (Full + Users)</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn">+ Add User</button>
+            </form>
+
+            <div style="overflow-x:auto;max-height:280px;overflow-y:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Created</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     <!-- LOGIN GATE OVERLAY -->
     <div id="loginOverlay" class="modal-backdrop" style="background:rgba(15,23,42,0.82);backdrop-filter:blur(4px);z-index:100;">
         <div class="quick-modal-card" style="max-width:400px;">
@@ -1111,7 +1159,7 @@
             <form onsubmit="submitLogin(event)" class="form-grid">
                 <div>
                     <label for="loginUsername">Username</label>
-                    <input type="text" id="loginUsername" autocomplete="username" placeholder="Enter username" required />
+                    <input type="text" id="loginUsername" autocomplete="username" placeholder="e.g., shirshankit" required />
                 </div>
                 <div>
                     <label for="loginPassword">Password</label>
@@ -1222,7 +1270,10 @@
         }
 
         document.addEventListener("keydown", (e) => {
-            if (e.key === "Escape") closeQuickCustomerModal();
+            if (e.key === "Escape") {
+                closeQuickCustomerModal();
+                closeUsersModal();
+            }
         });
 
         async function loadHealth() {
@@ -2068,6 +2119,8 @@
         }
 
         let currentTab = "pos";
+        let currentUsername = null;
+        let currentUserRole = null;
 
         const rawFetch = window.fetch.bind(window);
         window.fetch = async function (...args) {
@@ -2078,25 +2131,32 @@
                 url.startsWith("/api/") &&
                 !url.startsWith("/api/auth/")
             ) {
-                setAuthenticatedUI(false, null, "Session expired. Please sign in again.");
+                setAuthenticatedUI(false, null, null, "Session expired. Please sign in again.");
             }
             return res;
         };
 
-        function setAuthenticatedUI(isAuth, username = null, loginMsg = "") {
+        function setAuthenticatedUI(isAuth, username = null, role = null, loginMsg = "") {
             const overlay = document.getElementById("loginOverlay");
             const badge = document.getElementById("authUserBadge");
+            const manageBtn = document.getElementById("manageUsersBtn");
             const logoutBtn = document.getElementById("logoutBtn");
             const errBox = document.getElementById("loginError");
+
+            currentUsername = isAuth ? username : null;
+            currentUserRole = isAuth ? role : null;
 
             if (isAuth) {
                 overlay.style.display = "none";
                 errBox.style.display = "none";
-                badge.textContent = `User: ${username}`;
+                badge.textContent = `User: ${username} (${role || "staff"})`;
                 badge.classList.remove("hidden");
+                manageBtn.classList.toggle("hidden", role !== "admin");
                 logoutBtn.classList.remove("hidden");
             } else {
+                closeUsersModal();
                 badge.classList.add("hidden");
+                manageBtn.classList.add("hidden");
                 logoutBtn.classList.add("hidden");
                 overlay.style.display = "flex";
                 if (loginMsg) {
@@ -2107,6 +2167,87 @@
                 }
                 setTimeout(() => document.getElementById("loginUsername").focus(), 40);
             }
+        }
+
+        function showUsersAlert(msg, isError = false) {
+            const el = document.getElementById("usersModalAlert");
+            el.textContent = msg;
+            el.className = "alert-banner " + (isError ? "alert-error" : "alert-success");
+            el.style.display = "block";
+        }
+
+        async function openUsersModal() {
+            document.getElementById("usersModalAlert").style.display = "none";
+            document.getElementById("createUserForm").reset();
+            document.getElementById("usersModal").style.display = "flex";
+            await loadUsers();
+        }
+
+        function closeUsersModal() {
+            const m = document.getElementById("usersModal");
+            if (m) m.style.display = "none";
+        }
+
+        async function loadUsers() {
+            const res = await fetch("/api/users");
+            const data = await res.json();
+            if (!res.ok) {
+                showUsersAlert(extractApiError(data, "Could not load users."), true);
+                return;
+            }
+            document.getElementById("usersTableBody").innerHTML = (data.users || []).map(u => {
+                const isSelf = u.username === currentUsername;
+                const actionHtml = isSelf
+                    ? `<span class="badge b-ok">Current</span>`
+                    : `<button type="button" class="btn btn-sm btn-danger"
+                         data-user-id="${u.user_id}"
+                         data-username="${esc(u.username)}"
+                         onclick="deleteAppUser(this)">Delete</button>`;
+                return `
+        <tr>
+          <td><strong>${esc(u.username)}</strong></td>
+          <td><span class="badge ${u.role === 'admin' ? 'b-b2b' : 'b-cat'}">${esc(u.role)}</span></td>
+          <td>${esc(u.created_at || '—')}</td>
+          <td>${actionHtml}</td>
+        </tr>`;
+            }).join("");
+        }
+
+        async function createAppUser(e) {
+            e.preventDefault();
+            const payload = {
+                username: document.getElementById("newUsername").value.trim(),
+                password: document.getElementById("newUserPassword").value,
+                role: document.getElementById("newUserRole").value
+            };
+            const res = await fetch("/api/users", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showUsersAlert(extractApiError(data, "Could not create user."), true);
+                return;
+            }
+            e.target.reset();
+            showUsersAlert(data.message);
+            await loadUsers();
+        }
+
+        async function deleteAppUser(btn) {
+            const userId = Number(btn.dataset.userId);
+            const username = btn.dataset.username;
+            if (!confirm(`Delete user "${username}"? They will lose access immediately.`)) return;
+
+            const res = await fetch(`/api/users/${userId}`, { method: "DELETE" });
+            const data = await res.json();
+            if (!res.ok) {
+                showUsersAlert(extractApiError(data, "Could not delete user."), true);
+                return;
+            }
+            showUsersAlert(data.message);
+            await loadUsers();
         }
 
         async function loadWorkspaceData() {
@@ -2143,7 +2284,7 @@
                     return;
                 }
                 document.getElementById("loginPassword").value = "";
-                setAuthenticatedUI(true, data.username);
+                setAuthenticatedUI(true, data.username, data.role);
                 await loadWorkspaceData();
             } finally {
                 btn.disabled = false;
@@ -2155,11 +2296,11 @@
             stockList = [];
             cart = [];
             renderCart();
-            ["stockBody", "inventoryBody", "customersTableBody", "suppliersTableBody", "invoicesBody", "expiryAlertsBody", "lowStockBody", "gstr1Body"].forEach(id => {
+            ["stockBody", "inventoryBody", "customersTableBody", "suppliersTableBody", "invoicesBody", "expiryAlertsBody", "lowStockBody", "gstr1Body", "usersTableBody"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.innerHTML = "";
             });
-            setAuthenticatedUI(false, null, "");
+            setAuthenticatedUI(false, null, null, "");
         }
 
         (async function init() {
@@ -2167,10 +2308,10 @@
             const res = await rawFetch("/api/auth/status");
             const auth = await res.json();
             if (auth.authenticated) {
-                setAuthenticatedUI(true, auth.username);
+                setAuthenticatedUI(true, auth.username, auth.role);
                 await loadWorkspaceData();
             } else {
-                setAuthenticatedUI(false, null, "");
+                setAuthenticatedUI(false, null, null, "");
             }
         })();
     </script>

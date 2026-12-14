@@ -30,7 +30,7 @@ DB_CONFIG = {
 
 DEFAULT_STORE_NAME = "Shri Mali Medical Hall"
 
-AUTH_USERNAME = os.getenv("APP_AUTH_USER", "admin")
+AUTH_USERNAME = os.getenv("APP_AUTH_USER", "shirshankit")
 AUTH_PASSWORD = os.getenv("APP_AUTH_PASSWORD", "ShriMali@2026")
 SESSION_SECRET = os.getenv("APP_SESSION_SECRET") or secrets.token_hex(32)
 SESSION_COOKIE_NAME = "pharmaledger_session"
@@ -45,10 +45,26 @@ PUBLIC_API_PATHS = {
 }
 
 
-def _digest_match(provided: str, expected: str) -> bool:
-    p_hash = hashlib.sha256(provided.encode("utf-8")).digest()
-    e_hash = hashlib.sha256(expected.encode("utf-8")).digest()
-    return hmac.compare_digest(p_hash, e_hash)
+def _hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 200_000)
+    return f"pbkdf2_sha256$200000${salt.hex()}${dk.hex()}"
+
+
+def _verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        algo, iter_str, salt_hex, hash_hex = stored_hash.split("$", 3)
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            bytes.fromhex(salt_hex),
+            int(iter_str),
+        )
+        return hmac.compare_digest(dk.hex(), hash_hex)
+    except Exception:
+        return False
 
 
 def _create_session_token(username: str) -> str:
@@ -78,6 +94,22 @@ def _verify_session_token(token: Optional[str]) -> Optional[str]:
         return None
 
 
+def _resolve_authenticated_user(request: Request) -> Optional[dict]:
+    username = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
+    if not username:
+        return None
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT user_id, username, role FROM app_users WHERE username = %s LIMIT 1;",
+                    (username,),
+                )
+                return cur.fetchone()
+    except pymysql.MySQLError:
+        return None
+
+
 @contextmanager
 def get_db():
     conn = pymysql.connect(**DB_CONFIG)
@@ -100,6 +132,28 @@ async def lifespan(app: FastAPI):
                     """,
                     (DEFAULT_STORE_NAME, "%PharmaLedger%"),
                 )
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS app_users (
+                        user_id INT NOT NULL AUTO_INCREMENT,
+                        username VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+                        password_hash VARCHAR(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+                        role ENUM('admin', 'staff') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'staff',
+                        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (user_id),
+                        UNIQUE KEY uq_app_username (username)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                    """
+                )
+                cur.execute("SELECT COUNT(*) AS cnt FROM app_users;")
+                if int(cur.fetchone()["cnt"]) == 0:
+                    cur.execute(
+                        """
+                        INSERT INTO app_users (username, password_hash, role)
+                        VALUES (%s, %s, 'admin');
+                        """,
+                        (AUTH_USERNAME, _hash_password(AUTH_PASSWORD)),
+                    )
             conn.commit()
     except pymysql.MySQLError:
         pass
@@ -117,9 +171,10 @@ app = FastAPI(
 async def require_api_auth(request: Request, call_next):
     path = request.url.path
     if request.method != "OPTIONS" and path.startswith("/api/") and path not in PUBLIC_API_PATHS:
-        user = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
+        user = _resolve_authenticated_user(request)
         if not user:
             return JSONResponse(status_code=401, content={"detail": "Authentication required."})
+        request.state.auth_user = user
     return await call_next(request)
 
 
@@ -134,8 +189,14 @@ app.add_middleware(
 
 # --- Pydantic Request Schemas ---
 class LoginRequest(BaseModel):
-    username: str = Field(..., min_length=1, max_length=100)
+    username: str = Field(..., min_length=1, max_length=50)
     password: str = Field(..., min_length=1, max_length=200)
+
+
+class UserCreateRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(..., min_length=6, max_length=200)
+    role: Literal["admin", "staff"] = "staff"
 class StoreUpdateRequest(BaseModel):
     firm_name: str = Field(..., min_length=2, max_length=120)
 
@@ -192,22 +253,37 @@ class BatchInwardRequest(BaseModel):
     stock_qty: int = Field(..., gt=0)
 
 
-# --- Authentication ---
+# --- Authentication & User Management ---
+def _require_admin(request: Request) -> dict:
+    user = getattr(request.state, "auth_user", None)
+    if not user or user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only admin users can manage users.")
+    return user
+
+
 @app.get("/api/auth/status")
 def auth_status(request: Request):
-    user = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
-    return {"authenticated": bool(user), "username": user}
+    user = _resolve_authenticated_user(request)
+    if not user:
+        return {"authenticated": False, "username": None, "role": None}
+    return {"authenticated": True, "username": user["username"], "role": user["role"]}
 
 
 @app.post("/api/auth/login")
 def auth_login(payload: LoginRequest, response: Response):
-    if not (
-        _digest_match(payload.username.strip(), AUTH_USERNAME)
-        and _digest_match(payload.password, AUTH_PASSWORD)
-    ):
+    clean_username = payload.username.strip()
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT user_id, username, password_hash, role FROM app_users WHERE username = %s LIMIT 1;",
+                (clean_username,),
+            )
+            user = cur.fetchone()
+
+    if not user or not _verify_password(payload.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid username or password.")
 
-    token = _create_session_token(AUTH_USERNAME)
+    token = _create_session_token(user["username"])
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
@@ -217,13 +293,80 @@ def auth_login(payload: LoginRequest, response: Response):
         max_age=SESSION_TTL_SECONDS,
         path="/",
     )
-    return {"authenticated": True, "username": AUTH_USERNAME}
+    return {"authenticated": True, "username": user["username"], "role": user["role"]}
 
 
 @app.post("/api/auth/logout")
 def auth_logout(response: Response):
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"authenticated": False}
+
+
+@app.get("/api/users")
+def list_users(request: Request):
+    _require_admin(request)
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT user_id, username, role, created_at FROM app_users ORDER BY user_id ASC;")
+            rows = cur.fetchall()
+    return {"users": rows}
+
+
+@app.post("/api/users", status_code=201)
+def create_user(payload: UserCreateRequest, request: Request):
+    _require_admin(request)
+    clean_username = payload.username.strip()
+    pw_hash = _hash_password(payload.password)
+    with get_db() as conn:
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO app_users (username, password_hash, role)
+                    VALUES (%s, %s, %s);
+                    """,
+                    (clean_username, pw_hash, payload.role),
+                )
+                new_id = cur.lastrowid
+            conn.commit()
+            return {"user_id": new_id, "message": f"User '{clean_username}' ({payload.role}) created."}
+        except pymysql.MySQLError as exc:
+            conn.rollback()
+            err_code = exc.args[0] if exc.args else 500
+            err_msg = exc.args[1] if len(exc.args) > 1 else str(exc)
+            if err_code == 1062:
+                raise HTTPException(status_code=400, detail=f"Username '{clean_username}' already exists.")
+            raise HTTPException(status_code=500, detail=f"Database error ({err_code}): {err_msg}")
+
+
+@app.delete("/api/users/{user_id}")
+def delete_user(user_id: int, request: Request):
+    current_user = _require_admin(request)
+    with get_db() as conn:
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT user_id, username, role FROM app_users WHERE user_id = %s;", (user_id,))
+                target = cur.fetchone()
+                if not target:
+                    raise HTTPException(status_code=404, detail="User not found.")
+                if int(target["user_id"]) == int(current_user["user_id"]):
+                    raise HTTPException(status_code=400, detail="You cannot delete the currently logged-in user.")
+                if target["role"] == "admin":
+                    cur.execute("SELECT COUNT(*) AS cnt FROM app_users WHERE role = 'admin';")
+                    if int(cur.fetchone()["cnt"]) <= 1:
+                        raise HTTPException(status_code=400, detail="Cannot delete the last remaining admin user.")
+
+                cur.execute("DELETE FROM app_users WHERE user_id = %s;", (user_id,))
+            conn.commit()
+            return {"user_id": user_id, "message": f"User '{target['username']}' deleted."}
+        except HTTPException:
+            conn.rollback()
+            raise
+        except pymysql.MySQLError as exc:
+            conn.rollback()
+            err_code = exc.args[0] if exc.args else 500
+            err_msg = exc.args[1] if len(exc.args) > 1 else str(exc)
+            raise HTTPException(status_code=500, detail=f"Database error ({err_code}): {err_msg}")
 
 
 # --- Health, Store Profile, Suppliers & Master Catalog ---

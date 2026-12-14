@@ -48,8 +48,8 @@
    ```
 3. **Configure login credentials (recommended before exposing online):**
    Copy `.env.example` to `.env` (or export environment variables):
-   - `APP_AUTH_USER` (default: `admin`)
-   - `APP_AUTH_PASSWORD` (default: `ShriMali@2026` — change in production)
+   - `APP_AUTH_USER` (default: `shirshankit`)
+   - `APP_AUTH_PASSWORD` (default: `ShriMali@2026` — change in production; additional `admin`/`staff` users can be added or deleted from **Manage Users** in the UI)
    - `APP_SESSION_SECRET` (random secret string so sessions survive restarts)
    - `APP_COOKIE_SECURE=true` when serving over HTTPS
 4. **Start the server:**
