@@ -461,6 +461,7 @@
 
     <nav>
         <button class="active" onclick="switchTab('pos', this)">POS Billing Counter</button>
+        <button onclick="switchTab('inventory', this)">Stock, Expiry &amp; Price</button>
         <button onclick="switchTab('inward', this)">Purchase / Stock Inward</button>
         <button onclick="switchTab('parties', this)">Customers &amp; Suppliers (B2B/B2C)</button>
         <button onclick="switchTab('analytics', this)">Sales Analytics (Charts)</button>
@@ -560,7 +561,87 @@
             </div>
         </section>
 
-        <!-- TAB 2: PURCHASE / STOCK INWARD -->
+        <!-- TAB 2: STOCK QUANTITY, EXPIRY & PRICE -->
+        <section id="tab-inventory" class="hidden">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Matching Batches</div>
+                    <div class="kpi-val" id="invTotalBatches">0</div>
+                    <div class="kpi-sub">Across filtered stock</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Total Stock Quantity</div>
+                    <div class="kpi-val" id="invTotalUnits">0</div>
+                    <div class="kpi-sub">Units in inventory</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Purchase Stock Value</div>
+                    <div class="kpi-val" id="invCostValue">₹0.00</div>
+                    <div class="kpi-sub">At purchase rate</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Selling Stock Value</div>
+                    <div class="kpi-val" id="invSellingValue">₹0.00</div>
+                    <div class="kpi-sub" id="invMrpSub">MRP Value: ₹0.00</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                    <h2 style="margin:0;">Complete Stock Register — Quantity, Expiry &amp; Price</h2>
+                    <small id="invMatchNote" style="color:var(--muted);"></small>
+                </div>
+                <div class="toolbar">
+                    <input type="search" id="invSearchInput"
+                        placeholder="Search brand, generic, manufacturer, batch, or supplier..."
+                        oninput="resetInventoryPageAndLoad()" />
+                    <select id="invCategoryFilter" onchange="resetInventoryPageAndLoad()">
+                        <option value="All">All Categories</option>
+                        <option value="Human">Human</option>
+                        <option value="Veterinary">Veterinary</option>
+                        <option value="Cosmetic">Cosmetic</option>
+                        <option value="Generic">Generic</option>
+                        <option value="Surgical">Surgical</option>
+                    </select>
+                    <select id="invStatusFilter" onchange="resetInventoryPageAndLoad()">
+                        <option value="all" selected>All Batches</option>
+                        <option value="active">Active In-Stock</option>
+                        <option value="near_expiry">Near Expiry (&le;60d)</option>
+                        <option value="expired">Expired (Stock &gt; 0)</option>
+                        <option value="out_of_stock">Out of Stock (0 Qty)</option>
+                    </select>
+                </div>
+                <div id="invScrollBox" style="overflow-x:auto;max-height:540px;overflow-y:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Medicine &amp; Generic</th>
+                                <th>Category</th>
+                                <th>Batch &amp; Supplier</th>
+                                <th>Stock Qty</th>
+                                <th>Expiry Date</th>
+                                <th>Purchase Price</th>
+                                <th>MRP</th>
+                                <th>Selling Price (GST)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryBody"></tbody>
+                    </table>
+                </div>
+                <div class="pagination-bar">
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <button type="button" class="btn-outline" id="invPrevBtn" onclick="changeInventoryPage(-1)">← Prev Batch Page</button>
+                        <button type="button" class="btn-outline" id="invNextBtn" onclick="changeInventoryPage(1)">Next Batch Page →</button>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;font-size:0.82rem;color:var(--muted);">
+                        <span id="invPageInfo">Page 1 of 1</span>
+                        <select id="invPageJump" style="width:auto;padding:4px 8px;font-size:0.8rem;" onchange="jumpToInventoryPage(this.value)"></select>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: PURCHASE / STOCK INWARD -->
         <section id="tab-inward" class="two-col hidden">
             <div class="card">
                 <h2>1. Stock Inward (Add Purchased Batch)</h2>
@@ -658,10 +739,8 @@
                         <div>
                             <label for="medGst">GST Slab (%) *</label>
                             <select id="medGst">
-                                <option value="0">0% (Exempt)</option>
                                 <option value="5" selected>5%</option>
                                 <option value="18">18%</option>
-                                <option value="28">28%</option>
                             </select>
                         </div>
                         <div>
@@ -1017,6 +1096,9 @@
         let stockPage = 1;
         const STOCK_PAGE_SIZE = 150;
         let stockTotalPages = 1;
+        let invPage = 1;
+        const INV_PAGE_SIZE = 150;
+        let invTotalPages = 1;
         let cart = [];
         let analyticsCache = null;
         let dailyChartType = "bar";
@@ -1057,9 +1139,10 @@
         function switchTab(name, btn) {
             document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
-            ["pos", "inward", "parties", "analytics", "history", "alerts", "gstr1"].forEach(t => {
+            ["pos", "inventory", "inward", "parties", "analytics", "history", "alerts", "gstr1"].forEach(t => {
                 document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
             });
+            if (name === "inventory") loadInventory();
             if (name === "inward") loadInwardLookups();
             if (name === "parties") loadPartiesLists();
             if (name === "analytics") loadAnalytics();
@@ -1814,6 +1897,95 @@
             }
             showBanner(data.message);
             await Promise.all([loadAlerts(), loadStock()]);
+        }
+
+        function resetInventoryPageAndLoad() {
+            invPage = 1;
+            loadInventory();
+        }
+
+        function changeInventoryPage(delta) {
+            const next = Math.max(1, Math.min(invTotalPages, invPage + delta));
+            if (next === invPage) return;
+            invPage = next;
+            loadInventory();
+        }
+
+        function jumpToInventoryPage(pageVal) {
+            const next = Number(pageVal) || 1;
+            if (next === invPage) return;
+            invPage = Math.max(1, Math.min(invTotalPages, next));
+            loadInventory();
+        }
+
+        async function loadInventory() {
+            const q = encodeURIComponent(document.getElementById("invSearchInput").value || "");
+            const cat = encodeURIComponent(document.getElementById("invCategoryFilter").value);
+            const st = encodeURIComponent(document.getElementById("invStatusFilter").value);
+            const offset = (invPage - 1) * INV_PAGE_SIZE;
+
+            const res = await fetch(`/api/stock/inventory?q=${q}&category=${cat}&status=${st}&limit=${INV_PAGE_SIZE}&offset=${offset}`);
+            const data = await res.json();
+            const items = data.items || [];
+            const summary = data.summary || {};
+            const total = Number(data.total_matching ?? items.length);
+
+            invTotalPages = Math.max(1, Math.ceil(total / INV_PAGE_SIZE));
+            if (invPage > invTotalPages) {
+                invPage = invTotalPages;
+                return loadInventory();
+            }
+
+            document.getElementById("invTotalBatches").textContent = String(total);
+            document.getElementById("invTotalUnits").textContent = String(summary.total_units ?? 0);
+            document.getElementById("invCostValue").textContent = `₹${Number(summary.total_cost_value || 0).toFixed(2)}`;
+            document.getElementById("invSellingValue").textContent = `₹${Number(summary.total_selling_value || 0).toFixed(2)}`;
+            document.getElementById("invMrpSub").textContent = `MRP Value: ₹${Number(summary.total_mrp_value || 0).toFixed(2)}`;
+
+            const startIdx = total === 0 ? 0 : offset + 1;
+            const endIdx = offset + items.length;
+            document.getElementById("invMatchNote").textContent =
+                `Showing ${startIdx}–${endIdx} of ${total} batches`;
+
+            document.getElementById("invPageInfo").textContent = `Page ${invPage} of ${invTotalPages}`;
+            document.getElementById("invPrevBtn").disabled = invPage <= 1;
+            document.getElementById("invNextBtn").disabled = invPage >= invTotalPages;
+            document.getElementById("invPageJump").innerHTML = Array.from({ length: invTotalPages }, (_, i) => {
+                const p = i + 1;
+                const pStart = i * INV_PAGE_SIZE + 1;
+                const pEnd = Math.min(total, p * INV_PAGE_SIZE);
+                return `<option value="${p}" ${p === invPage ? "selected" : ""}>Batches ${pStart}–${pEnd}</option>`;
+            }).join("");
+
+            document.getElementById("inventoryBody").innerHTML = items.map(item => {
+                const days = Number(item.days_to_expiry);
+                const qty = Number(item.stock_qty);
+                let expBadge = `<span class="badge b-ok">${esc(item.expiry_date)} (${days}d)</span>`;
+                if (days <= 0) {
+                    expBadge = `<span class="badge b-danger">${esc(item.expiry_date)} (EXPIRED)</span>`;
+                } else if (days <= 30) {
+                    expBadge = `<span class="badge b-danger">${esc(item.expiry_date)} (${days}d)</span>`;
+                } else if (days <= 60) {
+                    expBadge = `<span class="badge b-warn">${esc(item.expiry_date)} (${days}d)</span>`;
+                }
+                const qtyBadge = qty === 0
+                    ? `<span class="badge b-danger">0</span>`
+                    : `<strong>${qty}</strong>`;
+                return `
+        <tr>
+          <td><strong>${esc(item.brand_name)}</strong><br><small style="color:var(--muted)">${esc(item.generic_name)} • ${esc(item.manufacturer)}</small></td>
+          <td><span class="badge b-cat">${esc(item.category)}</span></td>
+          <td><strong>${esc(item.batch_number)}</strong><br><small style="color:var(--muted)">${esc(item.supplier_name)}</small></td>
+          <td>${qtyBadge}</td>
+          <td>${expBadge}</td>
+          <td>₹${Number(item.purchase_rate).toFixed(2)}</td>
+          <td>₹${Number(item.mrp).toFixed(2)}</td>
+          <td><strong>₹${Number(item.selling_rate).toFixed(2)}</strong><br><small>GST ${Number(item.gst_rate)}%</small></td>
+        </tr>`;
+            }).join("");
+
+            const scrollBox = document.getElementById("invScrollBox");
+            if (scrollBox) scrollBox.scrollTop = 0;
         }
 
         async function loadGstr1() {

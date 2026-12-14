@@ -18,20 +18,21 @@
 ## Validation Rules
 
 - Every write endpoint commits explicitly on success and rolls back on failure (`autocommit=False`).
-- Allowed GST slabs: `0%`, `5%`, `18%`, `28%`.
+- Allowed GST slabs: `5%`, `18%`.
 - Customer and supplier phone numbers: strictly 10 numeric digits (`^\d{10}$`).
 - Party and location text fields (`customer_name`, `patient_or_animal_name`, `doctor_name`, `supplier_name`, `city`): max 50 characters.
 - `B2C` customers clear `customer_gstin` to `None`; `B2B` customers require a 15-character GSTIN and sync its first 2 digits to `state_code`.
 
-## Features (7 Tabs)
+## Features (8 Tabs)
 
-1. **POS Billing Counter** — FEFO batch search, quick customer modal, GST cart & invoice generation
-2. **Purchase / Stock Inward** — Batch inward entry & master medicine catalog registration
-3. **Customers & Suppliers (B2B/B2C)** — B2C/B2B customer & wholesale supplier management
-4. **Sales Analytics (Charts)** — KPIs, daily/monthly bar & line charts, category & payment mode pie charts
-5. **Past Invoices & Returns** — Invoice lookup, printable GST receipt, and line-item stock return
-6. **Expiry & Low-Stock Alerts** — Near-expiry/expired batches and reorder shortfall alerts
-7. **GSTR-1 HSN Report** — Monthly HSN-wise taxable value and CGST/SGST/IGST summary
+1. **POS Billing Counter** — FEFO batch search, pagination, quick customer modal, GST cart & invoice generation
+2. **Stock, Expiry & Price** — Complete batch inventory with quantity, expiry status, purchase rate, MRP, and selling price
+3. **Purchase / Stock Inward** — Batch inward entry & master medicine catalog registration
+4. **Customers & Suppliers (B2B/B2C)** — B2C/B2B customer & wholesale supplier management
+5. **Sales Analytics (Charts)** — KPIs, daily/monthly bar & line charts, category & payment mode pie charts
+6. **Past Invoices & Returns** — Invoice lookup, printable GST receipt, and line-item stock return
+7. **Expiry & Low-Stock Alerts** — Near-expiry/expired batches (with expired stock removal) and reorder shortfall alerts
+8. **GSTR-1 HSN Report** — Monthly HSN-wise taxable value and CGST/SGST/IGST summary
 
 ## Setup & Run
 

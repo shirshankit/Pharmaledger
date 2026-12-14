@@ -102,8 +102,8 @@ def run_seed():
     conn = pymysql.connect(**DB_CONFIG)
     try:
         with conn.cursor() as cur:
-            # Remove 12% GST slab from existing sample rows (align with updated 5% slab)
-            cur.execute("UPDATE medicines SET gst_rate = 5.00 WHERE gst_rate = 12.00;")
+            # Keep only allowed GST slabs (5% and 18%) on existing medicine rows
+            cur.execute("UPDATE medicines SET gst_rate = 5.00 WHERE gst_rate NOT IN (5.00, 18.00);")
 
             cur.execute("SELECT supplier_id FROM suppliers ORDER BY supplier_id ASC;")
             supplier_ids = [r["supplier_id"] for r in cur.fetchall()]

@@ -109,7 +109,7 @@ class MedicineCreateRequest(BaseModel):
     category: Literal["Human", "Veterinary", "Cosmetic", "Generic", "Surgical"] = "Human"
     schedule_type: Literal["OTC", "H", "H1", "X"] = "OTC"
     hsn_code: str = Field(default="30049099", min_length=4, max_length=12)
-    gst_rate: Literal[0, 5, 18, 28] = 5
+    gst_rate: Literal[5, 18] = 5
     reorder_level: int = Field(default=20, ge=0)
 
 
@@ -384,6 +384,107 @@ def get_fefo_stock(
         "total_matching": total_matching,
         "offset": offset,
         "limit": limit,
+        "items": rows,
+    }
+
+
+@app.get("/api/stock/inventory")
+def get_stock_inventory(
+    q: Optional[str] = Query(default=None, description="Search by brand, generic, manufacturer, batch, or supplier"),
+    category: Optional[str] = Query(default=None, description="Filter by category"),
+    status: Literal["all", "active", "near_expiry", "expired", "out_of_stock"] = Query(default="all"),
+    limit: int = Query(default=150, ge=10, le=1500),
+    offset: int = Query(default=0, ge=0, description="Pagination offset"),
+):
+    where_sql = " WHERE 1=1"
+    params = []
+
+    if q:
+        where_sql += (
+            " AND (m.brand_name LIKE %s OR m.generic_name LIKE %s "
+            "OR m.manufacturer LIKE %s OR b.batch_number LIKE %s OR s.supplier_name LIKE %s)"
+        )
+        like_term = f"%{q.strip()}%"
+        params.extend([like_term, like_term, like_term, like_term, like_term])
+
+    if category and category != "All":
+        where_sql += " AND m.category = %s"
+        params.append(category)
+
+    if status == "active":
+        where_sql += " AND b.stock_qty > 0 AND b.expiry_date > CURDATE()"
+    elif status == "near_expiry":
+        where_sql += " AND b.stock_qty > 0 AND b.expiry_date > CURDATE() AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL 60 DAY)"
+    elif status == "expired":
+        where_sql += " AND b.stock_qty > 0 AND b.expiry_date <= CURDATE()"
+    elif status == "out_of_stock":
+        where_sql += " AND b.stock_qty = 0"
+
+    base_from = """
+        FROM medicine_batches b
+        JOIN medicines m ON m.medicine_id = b.medicine_id
+        JOIN suppliers s ON s.supplier_id = b.supplier_id
+    """
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT
+                    COUNT(*) AS total_matching,
+                    COALESCE(SUM(b.stock_qty), 0) AS total_units,
+                    ROUND(COALESCE(SUM(b.stock_qty * b.purchase_rate), 0), 2) AS total_cost_value,
+                    ROUND(COALESCE(SUM(b.stock_qty * b.mrp), 0), 2) AS total_mrp_value,
+                    ROUND(COALESCE(SUM(b.stock_qty * b.selling_rate), 0), 2) AS total_selling_value
+                {base_from}{where_sql};
+                """,
+                params,
+            )
+            agg = cur.fetchone() or {}
+            total_matching = int(agg.get("total_matching") or 0)
+            summary = {
+                "total_matching": total_matching,
+                "total_units": int(agg.get("total_units") or 0),
+                "total_cost_value": float(agg.get("total_cost_value") or 0),
+                "total_mrp_value": float(agg.get("total_mrp_value") or 0),
+                "total_selling_value": float(agg.get("total_selling_value") or 0),
+            }
+
+            cur.execute(
+                f"""
+                SELECT
+                    b.batch_id,
+                    b.medicine_id,
+                    m.brand_name,
+                    m.generic_name,
+                    m.manufacturer,
+                    m.category,
+                    m.schedule_type,
+                    m.hsn_code,
+                    m.gst_rate,
+                    s.supplier_name,
+                    b.batch_number,
+                    b.mfg_date,
+                    b.expiry_date,
+                    DATEDIFF(b.expiry_date, CURDATE()) AS days_to_expiry,
+                    b.stock_qty,
+                    b.purchase_rate,
+                    b.mrp,
+                    b.selling_rate
+                {base_from}{where_sql}
+                ORDER BY m.brand_name ASC, b.expiry_date ASC
+                LIMIT %s OFFSET %s;
+                """,
+                params + [limit, offset],
+            )
+            rows = cur.fetchall()
+
+    return {
+        "count": len(rows),
+        "total_matching": total_matching,
+        "offset": offset,
+        "limit": limit,
+        "summary": summary,
         "items": rows,
     }
 
