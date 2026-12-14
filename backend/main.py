@@ -412,12 +412,12 @@ def get_sales_analytics():
                 SELECT
                     DATE_FORMAT(DATE(invoice_date), '%%Y-%%m-%%d') AS sale_date,
                     COUNT(*) AS bill_count,
-                    ROUND(SUM(subtotal_amount), 2) AS taxable_total,
-                    ROUND(SUM(cgst_amount + sgst_amount + igst_amount), 2) AS tax_total,
+                    ROUND(SUM(subtotal), 2) AS taxable_total,
+                    ROUND(SUM(cgst_total + sgst_total + igst_total), 2) AS tax_total,
                     ROUND(SUM(grand_total), 2) AS revenue
                 FROM invoices
                 WHERE invoice_date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
-                GROUP BY DATE(invoice_date)
+                GROUP BY sale_date
                 ORDER BY sale_date ASC;
                 """
             )
@@ -437,8 +437,8 @@ def get_sales_analytics():
                 SELECT
                     DATE_FORMAT(invoice_date, '%%Y-%%m') AS sale_month,
                     COUNT(*) AS bill_count,
-                    ROUND(SUM(subtotal_amount), 2) AS taxable_total,
-                    ROUND(SUM(cgst_amount + sgst_amount + igst_amount), 2) AS tax_total,
+                    ROUND(SUM(subtotal), 2) AS taxable_total,
+                    ROUND(SUM(cgst_total + sgst_total + igst_total), 2) AS tax_total,
                     ROUND(SUM(grand_total), 2) AS revenue
                 FROM invoices
                 WHERE invoice_date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
@@ -570,7 +570,8 @@ def create_customer(payload: CustomerCreateRequest):
 def list_invoices(q: Optional[str] = None):
     sql = """
         SELECT i.invoice_id, i.invoice_number, i.invoice_date, i.payment_mode,
-               i.subtotal_amount, i.cgst_amount, i.sgst_amount, i.igst_amount, i.grand_total,
+               i.subtotal AS subtotal_amount, i.cgst_total AS cgst_amount,
+               i.sgst_total AS sgst_amount, i.igst_total AS igst_amount, i.grand_total,
                c.customer_name, c.phone AS customer_phone, c.customer_gstin, c.state_code AS customer_state,
                COUNT(ii.item_id) AS item_count
         FROM invoices i
@@ -679,7 +680,7 @@ def return_invoice_item(invoice_id: int, item_id: int):
                     raise HTTPException(status_code=404, detail="Parent invoice not found.")
 
                 cur.execute(
-                    "SELECT qty, unit_rate, discount_pct, gst_rate FROM invoice_items WHERE invoice_id = %s;",
+                    "SELECT qty, unit_price AS unit_rate, discount_pct, gst_rate FROM invoice_items WHERE invoice_id = %s;",
                     (invoice_id,),
                 )
                 remaining = cur.fetchall()
@@ -718,10 +719,10 @@ def return_invoice_item(invoice_id: int, item_id: int):
                 cur.execute(
                     """
                     UPDATE invoices
-                    SET subtotal_amount = %s,
-                        cgst_amount = %s,
-                        sgst_amount = %s,
-                        igst_amount = %s,
+                    SET subtotal = %s,
+                        cgst_total = %s,
+                        sgst_total = %s,
+                        igst_total = %s,
                         grand_total = %s
                     WHERE invoice_id = %s;
                     """,
@@ -760,7 +761,12 @@ def _fetch_full_invoice(cur, invoice_id: int):
 
     cur.execute(
         """
-        SELECT i.*, c.customer_name, c.phone AS customer_phone,
+        SELECT i.*,
+               i.subtotal AS subtotal_amount,
+               i.cgst_total AS cgst_amount,
+               i.sgst_total AS sgst_amount,
+               i.igst_total AS igst_amount,
+               c.customer_name, c.phone AS customer_phone,
                c.patient_or_animal_name, c.doctor_name, c.customer_gstin, c.state_code AS customer_state
         FROM invoices i
         JOIN customers c ON c.customer_id = i.customer_id
@@ -774,7 +780,8 @@ def _fetch_full_invoice(cur, invoice_id: int):
 
     cur.execute(
         """
-        SELECT ii.*, m.brand_name, m.generic_name, m.category, m.schedule_type, m.hsn_code,
+        SELECT ii.*, ii.unit_price AS unit_rate,
+               m.brand_name, m.generic_name, m.category, m.schedule_type, m.hsn_code,
                b.batch_number, b.expiry_date, b.mrp
         FROM invoice_items ii
         JOIN medicine_batches b ON b.batch_id = ii.batch_id
