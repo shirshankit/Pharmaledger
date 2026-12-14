@@ -1,13 +1,19 @@
+import base64
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date
+import hashlib
+import hmac
 import json
 import os
+import secrets
+import time
 from typing import List, Literal, Optional
 
 import pymysql
 from pymysql.cursors import DictCursor
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -23,6 +29,53 @@ DB_CONFIG = {
 }
 
 DEFAULT_STORE_NAME = "Shri Mali Medical Hall"
+
+AUTH_USERNAME = os.getenv("APP_AUTH_USER", "admin")
+AUTH_PASSWORD = os.getenv("APP_AUTH_PASSWORD", "ShriMali@2026")
+SESSION_SECRET = os.getenv("APP_SESSION_SECRET") or secrets.token_hex(32)
+SESSION_COOKIE_NAME = "pharmaledger_session"
+SESSION_TTL_SECONDS = int(os.getenv("APP_SESSION_TTL_SECONDS", str(7 * 24 * 3600)))
+COOKIE_SECURE = os.getenv("APP_COOKIE_SECURE", "false").lower() == "true"
+
+PUBLIC_API_PATHS = {
+    "/api/health",
+    "/api/auth/status",
+    "/api/auth/login",
+    "/api/auth/logout",
+}
+
+
+def _digest_match(provided: str, expected: str) -> bool:
+    p_hash = hashlib.sha256(provided.encode("utf-8")).digest()
+    e_hash = hashlib.sha256(expected.encode("utf-8")).digest()
+    return hmac.compare_digest(p_hash, e_hash)
+
+
+def _create_session_token(username: str) -> str:
+    user_b64 = base64.urlsafe_b64encode(username.encode("utf-8")).decode("ascii")
+    expires_at = int(time.time()) + SESSION_TTL_SECONDS
+    payload = f"{user_b64}.{expires_at}"
+    sig = hmac.new(SESSION_SECRET.encode("utf-8"), payload.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def _verify_session_token(token: Optional[str]) -> Optional[str]:
+    if not token:
+        return None
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    user_b64, expires_str, sig = parts
+    payload = f"{user_b64}.{expires_str}"
+    expected_sig = hmac.new(SESSION_SECRET.encode("utf-8"), payload.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected_sig):
+        return None
+    try:
+        if int(expires_str) <= int(time.time()):
+            return None
+        return base64.urlsafe_b64decode(user_b64.encode("ascii")).decode("utf-8")
+    except Exception:
+        return None
 
 
 @contextmanager
@@ -60,15 +113,29 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+@app.middleware("http")
+async def require_api_auth(request: Request, call_next):
+    path = request.url.path
+    if request.method != "OPTIONS" and path.startswith("/api/") and path not in PUBLIC_API_PATHS:
+        user = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
+        if not user:
+            return JSONResponse(status_code=401, content={"detail": "Authentication required."})
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
 # --- Pydantic Request Schemas ---
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=100)
+    password: str = Field(..., min_length=1, max_length=200)
 class StoreUpdateRequest(BaseModel):
     firm_name: str = Field(..., min_length=2, max_length=120)
 
@@ -123,6 +190,40 @@ class BatchInwardRequest(BaseModel):
     mrp: float = Field(..., gt=0)
     selling_rate: float = Field(..., gt=0)
     stock_qty: int = Field(..., gt=0)
+
+
+# --- Authentication ---
+@app.get("/api/auth/status")
+def auth_status(request: Request):
+    user = _verify_session_token(request.cookies.get(SESSION_COOKIE_NAME))
+    return {"authenticated": bool(user), "username": user}
+
+
+@app.post("/api/auth/login")
+def auth_login(payload: LoginRequest, response: Response):
+    if not (
+        _digest_match(payload.username.strip(), AUTH_USERNAME)
+        and _digest_match(payload.password, AUTH_PASSWORD)
+    ):
+        raise HTTPException(status_code=401, detail="Invalid username or password.")
+
+    token = _create_session_token(AUTH_USERNAME)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        max_age=SESSION_TTL_SECONDS,
+        path="/",
+    )
+    return {"authenticated": True, "username": AUTH_USERNAME}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(response: Response):
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"authenticated": False}
 
 
 # --- Health, Store Profile, Suppliers & Master Catalog ---

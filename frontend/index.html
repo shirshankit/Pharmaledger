@@ -453,9 +453,11 @@
             <h1 id="storeName">Shri Mali Medical Hall</h1>
             <div class="store-meta" id="storeMeta">Connecting to local MySQL database...</div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <span class="badge b-cat" id="catalogCountBadge">Catalog: Loading...</span>
             <span class="badge b-ok" id="dbBadge">DB: Checking...</span>
+            <span class="badge b-b2b hidden" id="authUserBadge"></span>
+            <button type="button" class="btn btn-sm btn-danger hidden" id="logoutBtn" onclick="logout()">Logout</button>
         </div>
     </header>
 
@@ -1098,6 +1100,28 @@
         <div class="invoice-sheet" id="invoiceSheet"></div>
     </div>
 
+    <!-- LOGIN GATE OVERLAY -->
+    <div id="loginOverlay" class="modal-backdrop" style="background:rgba(15,23,42,0.82);backdrop-filter:blur(4px);z-index:100;">
+        <div class="quick-modal-card" style="max-width:400px;">
+            <h2 style="margin:0 0 4px;color:var(--primary-dark);">Shri Mali Medical Hall</h2>
+            <p style="margin:0 0 14px;font-size:0.86rem;color:var(--muted);">
+                Sign in to access POS billing, stock inventory &amp; GST reports.
+            </p>
+            <div id="loginError" class="alert-banner alert-error" style="margin-bottom:10px;"></div>
+            <form onsubmit="submitLogin(event)" class="form-grid">
+                <div>
+                    <label for="loginUsername">Username</label>
+                    <input type="text" id="loginUsername" autocomplete="username" placeholder="Enter username" required />
+                </div>
+                <div>
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Enter password" required />
+                </div>
+                <button type="submit" class="btn" id="loginSubmitBtn" style="margin-top:4px;">Sign In</button>
+            </form>
+        </div>
+    </div>
+
     <script>
         let stockList = [];
         let stockPage = 1;
@@ -1144,6 +1168,7 @@
         }
 
         function switchTab(name, btn) {
+            currentTab = name;
             document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
             ["pos", "inventory", "inward", "parties", "analytics", "history", "alerts", "gstr1"].forEach(t => {
@@ -2042,10 +2067,111 @@
             showBanner(data.message);
         }
 
+        let currentTab = "pos";
+
+        const rawFetch = window.fetch.bind(window);
+        window.fetch = async function (...args) {
+            const res = await rawFetch(...args);
+            const url = typeof args[0] === "string" ? args[0] : (args[0]?.url || "");
+            if (
+                res.status === 401 &&
+                url.startsWith("/api/") &&
+                !url.startsWith("/api/auth/")
+            ) {
+                setAuthenticatedUI(false, null, "Session expired. Please sign in again.");
+            }
+            return res;
+        };
+
+        function setAuthenticatedUI(isAuth, username = null, loginMsg = "") {
+            const overlay = document.getElementById("loginOverlay");
+            const badge = document.getElementById("authUserBadge");
+            const logoutBtn = document.getElementById("logoutBtn");
+            const errBox = document.getElementById("loginError");
+
+            if (isAuth) {
+                overlay.style.display = "none";
+                errBox.style.display = "none";
+                badge.textContent = `User: ${username}`;
+                badge.classList.remove("hidden");
+                logoutBtn.classList.remove("hidden");
+            } else {
+                badge.classList.add("hidden");
+                logoutBtn.classList.add("hidden");
+                overlay.style.display = "flex";
+                if (loginMsg) {
+                    errBox.textContent = loginMsg;
+                    errBox.style.display = "block";
+                } else {
+                    errBox.style.display = "none";
+                }
+                setTimeout(() => document.getElementById("loginUsername").focus(), 40);
+            }
+        }
+
+        async function loadWorkspaceData() {
+            await Promise.all([loadCustomers(), loadStock()]);
+            if (currentTab === "inventory") await loadInventory();
+            if (currentTab === "inward") await loadInwardLookups();
+            if (currentTab === "parties") await loadPartiesLists();
+            if (currentTab === "analytics") await loadAnalytics();
+            if (currentTab === "history") await loadInvoices();
+            if (currentTab === "alerts") await loadAlerts();
+            if (currentTab === "gstr1") await loadGstr1();
+        }
+
+        async function submitLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById("loginSubmitBtn");
+            const errBox = document.getElementById("loginError");
+            errBox.style.display = "none";
+            btn.disabled = true;
+
+            try {
+                const res = await rawFetch("/api/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        username: document.getElementById("loginUsername").value.trim(),
+                        password: document.getElementById("loginPassword").value
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errBox.textContent = extractApiError(data, "Invalid username or password.");
+                    errBox.style.display = "block";
+                    return;
+                }
+                document.getElementById("loginPassword").value = "";
+                setAuthenticatedUI(true, data.username);
+                await loadWorkspaceData();
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function logout() {
+            await rawFetch("/api/auth/logout", { method: "POST" });
+            stockList = [];
+            cart = [];
+            renderCart();
+            ["stockBody", "inventoryBody", "customersTableBody", "suppliersTableBody", "invoicesBody", "expiryAlertsBody", "lowStockBody", "gstr1Body"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = "";
+            });
+            setAuthenticatedUI(false, null, "");
+        }
+
         (async function init() {
             await loadHealth();
-            await loadCustomers();
-            await loadStock();
+            const res = await rawFetch("/api/auth/status");
+            const auth = await res.json();
+            if (auth.authenticated) {
+                setAuthenticatedUI(true, auth.username);
+                await loadWorkspaceData();
+            } else {
+                setAuthenticatedUI(false, null, "");
+            }
         })();
     </script>
 </body>

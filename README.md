@@ -46,11 +46,17 @@
    python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    ```
-3. **Start the server:**
+3. **Configure login credentials (recommended before exposing online):**
+   Copy `.env.example` to `.env` (or export environment variables):
+   - `APP_AUTH_USER` (default: `admin`)
+   - `APP_AUTH_PASSWORD` (default: `ShriMali@2026` — change in production)
+   - `APP_SESSION_SECRET` (random secret string so sessions survive restarts)
+   - `APP_COOKIE_SECURE=true` when serving over HTTPS
+4. **Start the server:**
    ```bash
    cd backend
    .venv/bin/uvicorn main:app --reload --host 127.0.0.1 --port 8000
    ```
-4. **Verify health & open UI:**
+5. **Verify health & open UI:**
    - Health API: `http://127.0.0.1:8000/api/health`
    - Web App: `http://127.0.0.1:8000/`
