@@ -10,7 +10,7 @@
 
 ## Database Schema & Objects
 
-- **Tables (7):** `store_profile`, `suppliers`, `customers`, `medicines` (1,008 seeded items across `Human`, `Veterinary`, `Cosmetic`, `Generic`, `Surgical`), `medicine_batches`, `invoices`, `invoice_items`
+- **Tables (8):** `store_profile`, `suppliers`, `customers`, `medicines` (260 seeded SKUs from the master PDF across `Human`, `Veterinary`, `Cosmetic`, `Surgical`), `medicine_batches`, `invoices`, `invoice_items`, `app_users`
 - **Views (4):** `vw_fefo_available_stock`, `vw_near_expiry_batches`, `vw_low_stock_alerts`, `vw_gstr1_hsn_summary`
 - **Triggers (3):** `trg_validate_batch_before_sale`, `trg_deduct_stock_after_sale`, `trg_restore_stock_after_item_delete`
 - **Stored Procedure (1):** `sp_generate_gst_invoice`
