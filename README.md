@@ -60,3 +60,13 @@
 5. **Verify health & open UI:**
    - Health API: `http://127.0.0.1:8000/api/health`
    - Web App: `http://127.0.0.1:8000/`
+
+## 24×7 Free Cloud Deployment (Azure for Students + DuckDNS + HTTPS)
+
+1. Launch an **Ubuntu 22.04 / 24.04** VM on **Azure for Students** and open inbound **TCP ports 80 and 443** in the VM's Network Security Group.
+2. Create a free subdomain on **DuckDNS** (e.g., `shrimalimedical.duckdns.org`) pointing to the VM's Public IP.
+3. Clone this repository on the VM and run:
+   ```bash
+   sudo APP_AUTH_PASSWORD="YourStrongPassword" bash deploy/setup_server.sh shrimalimedical.duckdns.org
+   ```
+   This installs MySQL 8.4, restores `database/pharmaledger_backup.sql`, creates the Python `.venv`, configures `pharmaledger.service` (`systemd`, `Restart=always`), and enables free automatic HTTPS via Caddy.
