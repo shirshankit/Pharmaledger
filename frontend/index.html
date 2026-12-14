@@ -876,6 +876,7 @@
                             <th>Days Left</th>
                             <th>Stock</th>
                             <th>Status</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody id="expiryAlertsBody"></tbody>
@@ -1694,7 +1695,16 @@
             const expData = await expRes.json();
             const lowData = await lowRes.json();
 
-            document.getElementById("expiryAlertsBody").innerHTML = (expData.alerts || []).map(a => `
+            document.getElementById("expiryAlertsBody").innerHTML = (expData.alerts || []).map(a => {
+                const isExpired = a.expiry_status === "EXPIRED" || Number(a.days_remaining) <= 0;
+                const actionHtml = isExpired
+                    ? `<button class="btn btn-sm btn-danger"
+                         data-batch-id="${a.batch_id}"
+                         data-label="${esc(a.brand_name)} (${esc(a.batch_number)})"
+                         data-qty="${a.stock_qty}"
+                         onclick="removeExpiredBatch(this)">Remove</button>`
+                    : `<span style="color:var(--muted);">—</span>`;
+                return `
         <tr>
           <td>${esc(a.batch_number)}</td>
           <td>${esc(a.brand_name)}</td>
@@ -1702,8 +1712,10 @@
           <td>${esc(a.expiry_date)}</td>
           <td>${a.days_remaining}</td>
           <td>${a.stock_qty}</td>
-          <td><span class="badge ${a.expiry_status === 'EXPIRED' ? 'b-danger' : 'b-warn'}">${esc(a.expiry_status)}</span></td>
-        </tr>`).join("");
+          <td><span class="badge ${isExpired ? 'b-danger' : 'b-warn'}">${esc(a.expiry_status)}</span></td>
+          <td>${actionHtml}</td>
+        </tr>`;
+            }).join("");
 
             document.getElementById("lowStockBody").innerHTML = (lowData.alerts || []).map(l => `
         <tr>
@@ -1714,6 +1726,24 @@
           <td>${l.reorder_level}</td>
           <td><span class="badge b-danger">${l.shortfall_qty}</span></td>
         </tr>`).join("");
+        }
+
+        async function removeExpiredBatch(btn) {
+            const batchId = Number(btn.dataset.batchId);
+            const label = btn.dataset.label;
+            const qty = Number(btn.dataset.qty);
+            if (!confirm(`Remove ${qty} expired units of "${label}" from stock?`)) return;
+
+            const res = await fetch(`/api/batches/${batchId}/expired`, {
+                method: "DELETE"
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showBanner(extractApiError(data, "Could not remove expired batch."), true);
+                return;
+            }
+            showBanner(data.message);
+            await Promise.all([loadAlerts(), loadStock()]);
         }
 
         async function loadGstr1() {

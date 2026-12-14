@@ -301,6 +301,54 @@ def add_stock_inward(payload: BatchInwardRequest):
             raise HTTPException(status_code=500, detail=f"Database error ({err_code}): {err_msg}")
 
 
+@app.delete("/api/batches/{batch_id}/expired")
+def remove_expired_batch(batch_id: int):
+    """Write off remaining stock of an expired batch so it is removed from active expiry alerts."""
+    with get_db() as conn:
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT b.batch_id, b.batch_number, b.expiry_date, b.stock_qty, m.brand_name
+                    FROM medicine_batches b
+                    JOIN medicines m ON m.medicine_id = b.medicine_id
+                    WHERE b.batch_id = %s
+                    FOR UPDATE;
+                    """,
+                    (batch_id,),
+                )
+                batch = cur.fetchone()
+                if not batch:
+                    raise HTTPException(status_code=404, detail="Batch not found.")
+                if batch["expiry_date"] > date.today():
+                    raise HTTPException(status_code=400, detail="Only expired batches can be removed.")
+                if int(batch["stock_qty"]) <= 0:
+                    raise HTTPException(status_code=400, detail="Expired batch stock is already zero.")
+
+                removed_qty = int(batch["stock_qty"])
+                cur.execute(
+                    "UPDATE medicine_batches SET stock_qty = 0 WHERE batch_id = %s;",
+                    (batch_id,),
+                )
+            conn.commit()
+            return {
+                "batch_id": batch_id,
+                "removed_qty": removed_qty,
+                "message": (
+                    f"Removed {removed_qty} expired units of {batch['brand_name']} "
+                    f"({batch['batch_number']}) from stock."
+                ),
+            }
+        except HTTPException:
+            conn.rollback()
+            raise
+        except pymysql.MySQLError as exc:
+            conn.rollback()
+            err_code = exc.args[0] if exc.args else 500
+            err_msg = exc.args[1] if len(exc.args) > 1 else str(exc)
+            raise HTTPException(status_code=500, detail=f"Database error ({err_code}): {err_msg}")
+
+
 # --- FEFO Stock, Alerts & GSTR-1 Views ---
 @app.get("/api/stock/fefo")
 def get_fefo_stock(
