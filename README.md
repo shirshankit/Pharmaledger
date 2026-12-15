@@ -6,7 +6,7 @@
 
 - **Backend:** Python, FastAPI, PyMySQL (`autocommit=False`), Uvicorn (`backend/main.py`)
 - **Frontend:** Vanilla HTML/CSS/JS + Chart.js (`frontend/index.html`) served by FastAPI
-- **Database:** MySQL 8.4 (`pharmaledger`) with 7 normalized tables, 4 SQL views, 3 triggers, and 1 stored procedure (`database/pharmaledger_backup.sql`)
+- **Database:** MySQL 8.4 (`pharmaledger`) with 8 normalized tables, 4 SQL views, 3 triggers, and 1 stored procedure (`database/pharmaledger_backup.sql`)
 
 ## Database Schema & Objects
 
@@ -65,21 +65,11 @@
 
 1. **Create a free MySQL 8.4 database on Raff Technologies (`rafftechnologies.com`):**
    - Create a MySQL 8.4 database and copy its `Host`, `Port`, `User`, `Password`, and `Database` name.
-   - Import the cloud-ready SQL file (without `DEFINER` clauses) from your terminal:
+   - Import the SQL backup (already `DEFINER`-free for both local and cloud MySQL) from your terminal:
      ```bash
-     mysql -h <RAFF_HOST> -P <RAFF_PORT> -u <RAFF_USER> -p --ssl-mode=REQUIRED <RAFF_DB> < database/pharmaledger_cloud.sql
+     mysql -h <RAFF_HOST> -P <RAFF_PORT> -u <RAFF_USER> -p --ssl-mode=REQUIRED <RAFF_DB> < database/pharmaledger_backup.sql
      ```
 2. **Deploy the web service on Render (`render.com`):**
    - Connect your GitHub repository (`Blueprint` using `render.yaml`, or Web Service with root directory `backend`, build `pip install -r requirements.txt`, start `uvicorn main:app --host 0.0.0.0 --port $PORT`).
    - Fill in `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `APP_AUTH_PASSWORD` (with `DB_SSL=true` and `APP_COOKIE_SECURE=true` already set in `render.yaml`).
    - *(Optional)* Ping `https://<your-app>.onrender.com/api/health` every 10–14 minutes via `cron-job.org` to avoid Render's 15-minute idle sleep.
-
-## 24×7 Free Cloud Deployment (Azure for Students + DuckDNS + HTTPS)
-
-1. Launch an **Ubuntu 22.04 / 24.04** VM on **Azure for Students** and open inbound **TCP ports 80 and 443** in the VM's Network Security Group.
-2. Create a free subdomain on **DuckDNS** (e.g., `shrimalimedical.duckdns.org`) pointing to the VM's Public IP.
-3. Clone this repository on the VM and run:
-   ```bash
-   sudo APP_AUTH_PASSWORD="YourStrongPassword" bash deploy/setup_server.sh shrimalimedical.duckdns.org
-   ```
-   This installs MySQL 8.4, restores `database/pharmaledger_backup.sql`, creates the Python `.venv`, configures `pharmaledger.service` (`systemd`, `Restart=always`), and enables free automatic HTTPS via Caddy.

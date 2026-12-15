@@ -122,7 +122,7 @@ UNLOCK TABLES;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`pharma_app`@`127.0.0.1`*/ /*!50003 TRIGGER `trg_validate_batch_before_sale` BEFORE INSERT ON `invoice_items` FOR EACH ROW BEGIN
+/*!50003 CREATE*/ /*!50003 TRIGGER `trg_validate_batch_before_sale` BEFORE INSERT ON `invoice_items` FOR EACH ROW BEGIN
     DECLARE v_expiry DATE;
     DECLARE v_stock INT;
 
@@ -160,7 +160,7 @@ DELIMITER ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`pharma_app`@`127.0.0.1`*/ /*!50003 TRIGGER `trg_deduct_stock_after_sale` AFTER INSERT ON `invoice_items` FOR EACH ROW BEGIN
+/*!50003 CREATE*/ /*!50003 TRIGGER `trg_deduct_stock_after_sale` AFTER INSERT ON `invoice_items` FOR EACH ROW BEGIN
     UPDATE medicine_batches
     SET stock_qty = stock_qty - NEW.qty
     WHERE batch_id = NEW.batch_id;
@@ -179,7 +179,7 @@ DELIMITER ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`pharma_app`@`127.0.0.1`*/ /*!50003 TRIGGER `trg_restore_stock_after_item_delete` AFTER DELETE ON `invoice_items` FOR EACH ROW BEGIN
+/*!50003 CREATE*/ /*!50003 TRIGGER `trg_restore_stock_after_item_delete` AFTER DELETE ON `invoice_items` FOR EACH ROW BEGIN
     UPDATE medicine_batches
     SET stock_qty = stock_qty + OLD.qty
     WHERE batch_id = OLD.batch_id;
@@ -456,7 +456,7 @@ SET character_set_client = @saved_cs_client;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
 DELIMITER ;;
-CREATE DEFINER=`pharma_app`@`127.0.0.1` PROCEDURE `sp_generate_gst_invoice`(
+CREATE PROCEDURE `sp_generate_gst_invoice`(
     IN p_customer_id INT,
     IN p_payment_mode VARCHAR(20),
     IN p_items_json JSON,
@@ -654,7 +654,6 @@ DELIMITER ;
 /*!50001 SET character_set_results     = utf8mb4 */;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
-/*!50013 DEFINER=`pharma_app`@`127.0.0.1` SQL SECURITY DEFINER */
 /*!50001 VIEW `vw_fefo_available_stock` AS select `m`.`medicine_id` AS `medicine_id`,`m`.`brand_name` AS `brand_name`,`m`.`generic_name` AS `generic_name`,`m`.`category` AS `category`,`m`.`schedule_type` AS `schedule_type`,`m`.`hsn_code` AS `hsn_code`,`m`.`gst_rate` AS `gst_rate`,`b`.`batch_id` AS `batch_id`,`b`.`batch_number` AS `batch_number`,`b`.`expiry_date` AS `expiry_date`,(to_days(`b`.`expiry_date`) - to_days(curdate())) AS `days_to_expiry`,`b`.`mrp` AS `mrp`,`b`.`selling_rate` AS `selling_rate`,`b`.`stock_qty` AS `stock_qty` from (`medicines` `m` join `medicine_batches` `b` on((`b`.`medicine_id` = `m`.`medicine_id`))) where ((`b`.`expiry_date` > curdate()) and (`b`.`stock_qty` > 0)) order by `m`.`brand_name`,`b`.`expiry_date` */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
@@ -672,7 +671,6 @@ DELIMITER ;
 /*!50001 SET character_set_results     = utf8mb4 */;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
-/*!50013 DEFINER=`pharma_app`@`127.0.0.1` SQL SECURITY DEFINER */
 /*!50001 VIEW `vw_gstr1_hsn_summary` AS select date_format(`i`.`invoice_date`,'%Y-%m') AS `tax_period`,`m`.`hsn_code` AS `hsn_code`,`ii`.`gst_rate` AS `gst_rate`,sum(`ii`.`qty`) AS `total_units_sold`,round(sum(`ii`.`taxable_amount`),2) AS `total_taxable_value`,round(sum(`ii`.`cgst_amount`),2) AS `total_cgst`,round(sum(`ii`.`sgst_amount`),2) AS `total_sgst`,round(sum(`ii`.`igst_amount`),2) AS `total_igst`,round(sum(`ii`.`line_total`),2) AS `total_invoice_value` from (((`invoice_items` `ii` join `invoices` `i` on((`i`.`invoice_id` = `ii`.`invoice_id`))) join `medicine_batches` `b` on((`b`.`batch_id` = `ii`.`batch_id`))) join `medicines` `m` on((`m`.`medicine_id` = `b`.`medicine_id`))) group by date_format(`i`.`invoice_date`,'%Y-%m'),`m`.`hsn_code`,`ii`.`gst_rate` order by `tax_period` desc,`m`.`hsn_code` */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
@@ -690,7 +688,6 @@ DELIMITER ;
 /*!50001 SET character_set_results     = utf8mb4 */;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
-/*!50013 DEFINER=`pharma_app`@`127.0.0.1` SQL SECURITY DEFINER */
 /*!50001 VIEW `vw_low_stock_alerts` AS select `m`.`medicine_id` AS `medicine_id`,`m`.`brand_name` AS `brand_name`,`m`.`generic_name` AS `generic_name`,`m`.`category` AS `category`,`m`.`reorder_level` AS `reorder_level`,coalesce(sum((case when (`b`.`expiry_date` > curdate()) then `b`.`stock_qty` else 0 end)),0) AS `active_stock_qty`,(`m`.`reorder_level` - coalesce(sum((case when (`b`.`expiry_date` > curdate()) then `b`.`stock_qty` else 0 end)),0)) AS `units_to_order` from (`medicines` `m` left join `medicine_batches` `b` on((`b`.`medicine_id` = `m`.`medicine_id`))) group by `m`.`medicine_id`,`m`.`brand_name`,`m`.`generic_name`,`m`.`category`,`m`.`reorder_level` having (`active_stock_qty` <= `m`.`reorder_level`) order by `active_stock_qty` */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
@@ -708,7 +705,6 @@ DELIMITER ;
 /*!50001 SET character_set_results     = utf8mb4 */;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
-/*!50013 DEFINER=`pharma_app`@`127.0.0.1` SQL SECURITY DEFINER */
 /*!50001 VIEW `vw_near_expiry_batches` AS select `b`.`batch_id` AS `batch_id`,`m`.`brand_name` AS `brand_name`,`m`.`generic_name` AS `generic_name`,`m`.`category` AS `category`,`b`.`batch_number` AS `batch_number`,`b`.`expiry_date` AS `expiry_date`,(to_days(`b`.`expiry_date`) - to_days(curdate())) AS `days_remaining`,`b`.`stock_qty` AS `stock_qty`,round((`b`.`stock_qty` * `b`.`purchase_rate`),2) AS `stock_value_at_cost`,(case when (`b`.`expiry_date` <= curdate()) then 'EXPIRED' when ((to_days(`b`.`expiry_date`) - to_days(curdate())) <= 30) then 'CRITICAL (<=30 Days)' else 'WARNING (31-60 Days)' end) AS `alert_status` from (`medicine_batches` `b` join `medicines` `m` on((`m`.`medicine_id` = `b`.`medicine_id`))) where ((`b`.`stock_qty` > 0) and (`b`.`expiry_date` <= (curdate() + interval 60 day))) order by `b`.`expiry_date` */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
