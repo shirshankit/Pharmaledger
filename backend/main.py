@@ -1064,7 +1064,7 @@ def return_invoice_item(invoice_id: int, item_id: int):
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT ii.item_id, ii.qty, m.brand_name, b.batch_number
+                    SELECT ii.item_id, ii.batch_id, ii.qty, m.brand_name, b.batch_number
                     FROM invoice_items ii
                     JOIN medicine_batches b ON b.batch_id = ii.batch_id
                     JOIN medicines m ON m.medicine_id = b.medicine_id
@@ -1080,6 +1080,19 @@ def return_invoice_item(invoice_id: int, item_id: int):
                     "DELETE FROM invoice_items WHERE invoice_id = %s AND item_id = %s;",
                     (invoice_id, item_id),
                 )
+                cur.execute(
+                    """
+                    SELECT COUNT(*) AS cnt
+                    FROM information_schema.triggers
+                    WHERE trigger_schema = DATABASE()
+                      AND trigger_name = 'trg_restore_stock_after_item_delete';
+                    """
+                )
+                if int((cur.fetchone() or {}).get("cnt") or 0) == 0:
+                    cur.execute(
+                        "UPDATE medicine_batches SET stock_qty = stock_qty + %s WHERE batch_id = %s;",
+                        (int(target["qty"]), int(target["batch_id"])),
+                    )
 
                 cur.execute("SELECT state_code FROM store_profile LIMIT 1;")
                 store = cur.fetchone() or {"state_code": "09"}

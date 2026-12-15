@@ -475,6 +475,9 @@ BEGIN
     DECLARE v_discount_pct DECIMAL(5,2);
     DECLARE v_unit_price DECIMAL(10,2);
     DECLARE v_gst_rate DECIMAL(5,2);
+    DECLARE v_expiry DATE;
+    DECLARE v_stock INT;
+    DECLARE v_has_deduct_trg INT DEFAULT 0;
 
     DECLARE v_gross DECIMAL(12,2);
     DECLARE v_discount_amt DECIMAL(12,2);
@@ -568,9 +571,11 @@ BEGIN
 
         SET v_unit_price = NULL;
         SET v_gst_rate = NULL;
+        SET v_expiry = NULL;
+        SET v_stock = NULL;
 
-        SELECT b.selling_rate, m.gst_rate
-        INTO v_unit_price, v_gst_rate
+        SELECT b.selling_rate, m.gst_rate, b.expiry_date, b.stock_qty
+        INTO v_unit_price, v_gst_rate, v_expiry, v_stock
         FROM medicine_batches b
         JOIN medicines m ON m.medicine_id = b.medicine_id
         WHERE b.batch_id = v_batch_id
@@ -579,6 +584,16 @@ BEGIN
         IF v_unit_price IS NULL THEN
             SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'BLOCKED: Invalid batch_id in cart payload.';
+        END IF;
+
+        IF v_expiry <= CURDATE() THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'BLOCKED: Cannot sell an expired medicine batch.';
+        END IF;
+
+        IF v_stock < v_qty THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'BLOCKED: Insufficient batch stock available.';
         END IF;
 
         SET v_gross = ROUND(v_unit_price * v_qty, 2);
@@ -597,7 +612,7 @@ BEGIN
 
         SET v_line_total = ROUND(v_taxable + v_cgst + v_sgst + v_igst, 2);
 
-        -- Triggers validate expiry/stock and deduct stock_qty automatically here
+        -- Triggers validate expiry/stock and deduct stock_qty automatically when enabled
         INSERT INTO invoice_items (
             invoice_id, batch_id, qty, unit_price, discount_pct,
             taxable_amount, gst_rate, cgst_amount, sgst_amount, igst_amount, line_total
@@ -605,6 +620,17 @@ BEGIN
             p_invoice_id, v_batch_id, v_qty, v_unit_price, v_discount_pct,
             v_taxable, v_gst_rate, v_cgst, v_sgst, v_igst, v_line_total
         );
+
+        SELECT COUNT(*) INTO v_has_deduct_trg
+        FROM information_schema.triggers
+        WHERE trigger_schema = DATABASE()
+          AND trigger_name = 'trg_deduct_stock_after_sale';
+
+        IF v_has_deduct_trg = 0 THEN
+            UPDATE medicine_batches
+            SET stock_qty = stock_qty - v_qty
+            WHERE batch_id = v_batch_id;
+        END IF;
 
         SET v_subtotal = v_subtotal + v_taxable;
         SET v_cgst_total = v_cgst_total + v_cgst;
