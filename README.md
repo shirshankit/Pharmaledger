@@ -61,6 +61,19 @@
    - Health API: `http://127.0.0.1:8000/api/health`
    - Web App: `http://127.0.0.1:8000/`
 
+## Free Cloud Deployment (Render + Raff Technologies — No Credit Card)
+
+1. **Create a free MySQL 8.4 database on Raff Technologies (`rafftechnologies.com`):**
+   - Create a MySQL 8.4 database and copy its `Host`, `Port`, `User`, `Password`, and `Database` name.
+   - Import the cloud-ready SQL file (without `DEFINER` clauses) from your terminal:
+     ```bash
+     mysql -h <RAFF_HOST> -P <RAFF_PORT> -u <RAFF_USER> -p --ssl-mode=REQUIRED <RAFF_DB> < database/pharmaledger_cloud.sql
+     ```
+2. **Deploy the web service on Render (`render.com`):**
+   - Connect your GitHub repository (`Blueprint` using `render.yaml`, or Web Service with root directory `backend`, build `pip install -r requirements.txt`, start `uvicorn main:app --host 0.0.0.0 --port $PORT`).
+   - Fill in `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `APP_AUTH_PASSWORD` (with `DB_SSL=true` and `APP_COOKIE_SECURE=true` already set in `render.yaml`).
+   - *(Optional)* Ping `https://<your-app>.onrender.com/api/health` every 10–14 minutes via `cron-job.org` to avoid Render's 15-minute idle sleep.
+
 ## 24×7 Free Cloud Deployment (Azure for Students + DuckDNS + HTTPS)
 
 1. Launch an **Ubuntu 22.04 / 24.04** VM on **Azure for Students** and open inbound **TCP ports 80 and 443** in the VM's Network Security Group.

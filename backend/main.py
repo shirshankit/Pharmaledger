@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import secrets
+import ssl
 import time
 from typing import List, Literal, Optional
 
@@ -27,6 +28,20 @@ DB_CONFIG = {
     "cursorclass": DictCursor,
     "autocommit": False,
 }
+
+if os.getenv("DB_SSL", "false").lower() == "true":
+    ssl_ca = os.getenv("DB_SSL_CA", "").strip()
+    ssl_verify = os.getenv("DB_SSL_VERIFY", "false").lower() == "true"
+    if ssl_ca:
+        DB_CONFIG["ssl_ca"] = ssl_ca
+        DB_CONFIG["ssl_verify_cert"] = True
+    elif ssl_verify:
+        DB_CONFIG["ssl"] = ssl.create_default_context()
+    else:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        DB_CONFIG["ssl"] = ctx
 
 DEFAULT_STORE_NAME = "Shri Mali Medical Hall"
 
