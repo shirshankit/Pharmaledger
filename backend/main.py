@@ -385,7 +385,7 @@ def delete_user(user_id: int, request: Request):
 
 
 # --- Health, Store Profile, Suppliers & Master Catalog ---
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health_check():
     with get_db() as conn:
         with conn.cursor() as cur:
